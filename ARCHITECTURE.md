@@ -1,23 +1,23 @@
-﻿# Krikbuzz Live | One delivery history, three proofs
+# Krikbuzz Live | One delivery history, three proofs
 
 Fans can check which deliveries they missed, why a prediction earned points and which balls support an AI answer. All three views use the same permanent key, `(match_id, seq)`.
 
 ## Walkthrough fixture
 
-Start at 32/1 after 4.5 overs, with A on 14 and the next highest on 13. The fifth over has yielded five runs. The fan predicted 0–5 before it started.
+Start at 32/1 after 3.5 overs, with A on 14 and the next highest on 13. The fourth over has yielded five runs. The fan predicted 0–5 before it started.
 
 | Seq | Delivery | Score | What the fan can verify |
 | --- | --- | --- | --- |
-| 80 | Last ball before going offline | 32/1 · 4.5 | The client has applied through 80 |
-| 81 | Wide | 33/1 · 4.5 | Over total reaches six, prediction stays locked |
-| 82 | A hits four | 37/1 · 5.0 | Ten runs in the over, adjacent bucket earns 3 points |
-| 83 | Dot to B | 37/1 · 5.1 | Sixth over locked, run rate 7.16 |
+| 80 | Last ball before going offline | 32/1 · 3.5 | The client has applied through 80 |
+| 81 | Wide | 33/1 · 3.5 | Over total reaches six, prediction stays locked |
+| 82 | A hits four | 37/1 · 4.0 | Ten runs in the over, adjacent bucket earns 3 points |
+| 83 | Dot to B | 37/1 · 4.1 | Fifth over locked, run rate 8.88 |
 
 Reconnect with `since=80`. Force 82 to commit after socket registration but before reading H, and 83 during replay. Even if both are buffered, the socket must receive **81, 82, 83** exactly once. Show “Caught up · 2 missed balls” for replay through 82. Ask “Who leads this innings?” at 83. The answer “A leads with 18 runs” opens A's scoring deliveries through 83. The wide belongs only to the team. These are expected results for a synthetic fixture.
 
 ## Scope and assumptions
 
-Design only. One always-live `demo` match runs simulated limited-overs innings. A single paid Render web instance owns simulation and WebSocket fan-out initially. PostgreSQL is the source of truth. The target is under one second from ball commit to connected clients, subject to network latency. Paid hosting and Gemini credentials must be provisioned.
+Day 2 implements the match and replay path. AI, chat and predictions below are design targets. One always-live `demo` match runs simulated limited-overs innings. A single free Render web instance owns simulation and WebSocket fan-out initially. PostgreSQL is the source of truth. The target is under one second from ball commit to connected clients, subject to network latency. Free hosting pauses the simulator during idle sleep.
 
 ## Components
 
@@ -40,23 +40,25 @@ Serve Vite build from Express for same-origin requests. Use password hashing wit
 
 ## Data model
 
+Users, matches and balls exist in migrations 001 and 002. The remaining tables are planned. The demo event includes batter, bowler, batRuns, extras, extraType, legal, wicket, innings, zero-based over and recordedAt (epoch ms before insert). The match snapshot includes the latest 24 events. The browser loads the current game separately and keeps the contiguous cursor in memory.
+
 | Table | Key fields and constraints |
 | --- | --- |
 | users | id, unique normalized email, password_hash, name, role |
-| matches | id, status, next_seq, next_due_at, innings, over, over_started, legal_count, score snapshot |
-| balls | match_id, seq, innings, over, recorded_at, legal_ball_index, batter, bowler, bat_runs, extras_type, extras_runs, wicket_kind, dismissed_player; primary key (match_id,seq) |
+| matches | id, seq (last committed), next_due_at, score JSONB, striker, non_striker |
+| balls | primary key (match_id, seq), payload JSONB containing the immutable event and score after delivery |
 | predictions | match_id, innings, over, user_id, bucket, points nullable; unique (match_id,innings,over,user_id) |
 | chats | id, match_id, user_id, text, created_at |
 | commentary | match_id, seq, text, source; unique (match_id,seq) |
 | ai_jobs | id, match_id, seq, state, attempts, available_at |
 
-The primary key covers replay. Index balls by (match_id, innings, seq), predictions by match and user, and chat by match and creation time. Store player identities consistently. Retain explicit extra and dismissal types.
+The primary key covers replay. For later analytics, index balls by match_id, payload innings and seq, predictions by match and user, and chat by match and creation time. Store player identities consistently. Retain explicit extra and dismissal types.
 
 ## Ball ordering and replay
 
-Target a delivery every 2.5 seconds with a three-second maximum gap. Timer and admin simulate action use the same writer. Recheck next_due_at under lock to suppress duplicate ticks during deploy overlap. A transaction locks the match row, allocates its next sequence, inserts the ball and a commentary job, advances state and scores any completed over. Broadcast only after commit. A single per-match publisher serializes committed events in sequence order.
+Target a delivery every 2.5 seconds with a three-second maximum gap. Timer and admin simulate action use the same writer. Recheck next_due_at under lock to suppress duplicate ticks during deploy overlap. A transaction locks the match row, allocates its next sequence, inserts the ball and advances state. Future work adds commentary jobs and prediction scoring. Broadcast only after commit. A single per-match publisher serializes committed events in sequence order.
 
-On WebSocket upgrade validate matchId and nonnegative since. Register the socket in buffering mode before querying the database. Read the committed high-water mark H and fetch since < seq <= H in ascending order. Send replay, discard buffered ball events through H, then drain later buffered events in order. Switch to live delivery atomically with draining on the event loop. Track last sent seq and discard duplicates. If a gap appears, recover from storage before sending later balls. Bound buffers and disconnect slow clients so they can reconnect from their last applied seq. GET /balls uses the same exclusive lower bound. Clients save score and cursor together after applying each contiguous ball. On cold start GET /api/matches includes a score snapshot, recent balls and matching cursor to avoid downloading weeks of history. Explicit since=0 still returns every delivery. Page reads internally against a fixed H. Reject future cursors.
+On WebSocket upgrade validate matchId and nonnegative since. Register the socket in buffering mode before querying the database. Read the committed high-water mark H and fetch since < seq <= H in ascending order. Send replay, discard buffered ball events through H, then drain later buffered events in order. Switch to live delivery atomically with draining on the event loop. Track last sent seq and discard duplicates. If a gap appears, recover from storage before sending later balls. Bound buffers and disconnect slow clients so they can reconnect from their last applied seq. GET /balls uses the same exclusive lower bound. Clients save score and cursor together after applying each contiguous ball. On cold start GET /api/matches includes a score snapshot, recent balls and matching cursor to avoid downloading weeks of history. Explicit since=0 still returns every delivery. Page reads internally against a fixed H. WebSockets reject future cursors with 1008. REST returns an empty array.
 
 Initialize a publication cursor before accepting sockets. On commit wake one drain loop that reads committed rows above the cursor in order. Also check every 250 ms for lost wake-ups or writes during deploy overlap. A crash drops sockets, so clients replay from their own applied cursors. Send heartbeats and reconnect with jittered backoff.
 
@@ -93,4 +95,4 @@ Prioritize M1-M7. Defer Redis, innings highlights and bonuses until mandatory te
 
 ## Operational assumptions
 
-Simulation uses deterministic generated deliveries and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. Deployment, load results and model behavior remain unverified until implementation.
+Simulation uses deterministic generated deliveries and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. See README for measured results. Public Day 2 deployment remains pending.

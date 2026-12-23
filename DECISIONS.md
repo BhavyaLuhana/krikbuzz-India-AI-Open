@@ -26,3 +26,13 @@ Sol implemented Express, SQL migration and auth. Luna drafted the setup files, s
 - Docker Compose validated but the Windows system drive filled during the PostgreSQL download. Stopped Docker and ran a disposable PostgreSQL 17 server on a separate drive. Migration and seeding passed twice. The smoke script verified health, both seeded logins and fan 403 versus admin 501. The temporary database was removed. No simulator exists yet.
 - The JWT identifies a user. The database supplies the current role on each protected request, so revocation works without waiting for token expiry.
 - Public deployment, phone check and entrant review remain pending. No commits created.
+
+## Day 2 · Scoring and delivery
+
+Sol implemented the transaction, snapshot, routes and React scoreboard. Luna drafted scoring tests, load tooling and documentation. Astra integrated the components and designed the ordered publisher and replay tests.
+
+- One match row lock serializes automatic ticks and manual deliveries. Automatic ticks recheck the due time after acquiring it. Only a committed row advances the broadcast cursor.
+- During integration the route wrapped the snapshot array twice. Return the query result directly. The HTTP contract test now reads the first match by index.
+- A controlled replay test blocks the history read, publishes an overlapping 82 and a new 83, then deliberately skips the wake for 84. The expected stream is 81 through 84 once each.
+- The local PostgreSQL image had a damaged entrypoint. Switching to postgres:17-alpine recovered the empty volume. Docker and both account logins passed locally.
+- Budget changed the hosting choice to Render Free. The service can sleep, the simulator pauses during sleep and a free Render database has a shorter lifetime than the required judging window. Public load and mobile verification remain open.

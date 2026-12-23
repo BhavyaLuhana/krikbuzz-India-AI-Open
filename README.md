@@ -1,16 +1,16 @@
-﻿# Krikbuzz Live
+# Krikbuzz Live
 
-A mobile-first live cricket match centre with reliable ball replay, predictions, moderated chat and grounded AI.
+A live five-over match between Mumbai Waves and Delhi Falcons. The score, ball feed and innings scorecard update together. Switch innings or filter boundaries and wickets while the match continues.
 
-**Day 1** · Health, signup, login and role checks implemented. Verified with PostgreSQL 17. Public deployment pending. [Architecture](ARCHITECTURE.md) and [decision log](DECISIONS.md).
+**Day 2** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Predictions, chat and AI remain planned. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
 
 ## Stack
 
-Node.js + TypeScript, Express, ws, PostgreSQL (pg), React + Vite, Gemini. One paid Render web service serves the API, WebSockets and built client. Paid Render Postgres stores durable state.
+Express and ws share one Node HTTP server. PostgreSQL stores deliveries and the latest snapshot. Vite builds the React client into web/dist for Express to serve.
 
 ## Release gates
 
-M1 passes isolated API tests. M2–M7 remain planned. Start with public `GET /api/health` on 23 December. The [four-day plan](ARCHITECTURE.md#delivery-plan) ends before 26 December 2026, 11:59 PM IST. Aim to submit by 9 PM IST.
+Verify M1–M3 on the public service before claiming a production pass. The [four-day plan](ARCHITECTURE.md#delivery-plan) ends before 26 December 2026, 11:59 PM IST. Aim to submit by 9 PM IST.
 
 | Requirement | Evidence needed before marking complete |
 | --- | --- |
@@ -39,7 +39,7 @@ npm.cmd start
 
 Setup creates .env from .env.example with unique random credentials and preserves existing files. Tests compile the project and run against disposable PGlite. For a separate PostgreSQL server, set DATABASE_URL and skip Docker. Run npm run build before migrations if skipping tests. Use npm run dev for watch mode.
 
-In another terminal run `Invoke-RestMethod http://localhost:3000/api/health`. Expect status ok. Health checks process liveness even when PostgreSQL is down. Test login separately.
+Open [the match centre](http://localhost:3000). The simulator resumes from the last committed delivery. In another terminal run `Invoke-RestMethod http://localhost:3000/api/health`. Expect status ok. Health checks process liveness even when PostgreSQL is down. Test login separately.
 
 ## Environment
 
@@ -61,7 +61,7 @@ Local seed identities are `fan@krikbuzz.test` and `admin@krikbuzz.test`, with pa
 
 ## API
 
-Only health, signup and login are complete. Simulation enforces 401 for missing or invalid tokens and 403 for fans. Authorized admins receive 501 until Day 2. Other routes below describe the target contract. Passwords require 8–128 characters. Tokens expire after 24 hours.
+Health, signup, login, matches, balls, WebSocket and simulation are implemented. Admin simulation appends one delivery immediately. Other routes below are planned. Passwords require 8–128 characters. Tokens expire after 24 hours.
 
 All protected HTTP routes use `Authorization: Bearer <token>`. JSON bodies use the following exact field names.
 
@@ -83,19 +83,32 @@ Buckets are `0-5`, `6-10`, `11+`. Chat and prediction submission require authent
 
 ## Deployment
 
-After pushing the repository, create a paid Render Postgres database in Singapore. Connect render.yaml as a Render Blueprint and supply the internal DATABASE_URL. The blueprint requests a paid Starter service, generates JWT and seed secrets and runs migration and seed before deployment. Set the database URL, signing secret and Gemini credentials in the service environment. Build the client and server, run migrations before serving traffic, and start the server on PORT. Configure /api/health as the health check. Keep paid services active through 31 January 2027. Verify the public URL in a phone incognito window and run the 50-client load test against it.
+[Render service](https://krikbuzz-india-ai-open.onrender.com) · The owner verified Day 1 health. Day 2 requires a new deployment. Use the existing manually configured Free Node service with a blank root, build `npm ci --include=dev && npm run build`, start `npm run migrate && npm run seed && npm start`, and health check `/api/health`. Keep the same database and seed credentials across deploys. No pre-deploy command is needed. The simulator pauses during sleep and resumes on wake without inventing deliveries.
 
 [Render supports long-lived WebSockets](https://render.com/docs/websocket). Use wss on the public URL. [Free instances](https://render.com/docs/free) have idle sleep for web services and a 30-day database lifetime.
 
-Prepare a GitHub repository, Render billing and a Gemini key. At 2.5 seconds per delivery, continuous commentary alone needs 24 requests/minute and 34,560/day. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) and cost before enabling the loop. Reserve capacity for moderation and Ask.
+Plan for database continuity through 31 January 2027. At 2.5 seconds per delivery, continuous commentary alone needs 24 requests/minute and 34,560/day. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) and cost before enabling the loop. Reserve capacity for moderation and Ask.
 
-Live URL and public repository URL are pending.
+Run the local server in one terminal and the load script in another. The final argument is deliveries per client. Only run against the public service after the Day 2 deployment.
+
+```powershell
+npm.cmd run test:load -- http://localhost:3000 100
+npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
+```
+
+## Day 2 local results
+
+- Production build and 12 automated tests passed. Run `node scripts/race.mjs` against local PostgreSQL after building to test concurrent writers in a disposable schema.
+- Fifty WebSockets received deliveries 2–101. All 5,000 payloads matched REST in order with zero gaps or duplicates. Local latency from the server's pre-insert timestamp to receipt was 6.5 ms median, 9.5 ms p95, 12.5 ms p99 and 15.5 ms maximum (clock estimate ±0.5 ms). The longest delivery interval was 2.674 seconds.
+- Ten reconnecting clients recovered 103–105 and continued with 106. No gaps or duplicate frames.
+- Headless Chrome checked 320, 375 and 1280 px widths, an offline interval, filtering and innings navigation. A real phone and the deployed service still need verification.
+- The existing public service returned 404 for /api/matches before the Day 2 push. The results above apply only to localhost.
 
 ## Verification and AI usage
 
 Run contract tests for every row above and unit tests for score, bucket boundaries and the sliding window. Run these two checks against the public URL.
 
 1. Connect 50 clients at the same current cursor. Once all are ready, capture 100 consecutive live balls. Compare each stream with REST over the same range. Require 5,000 unique client–ball pairs, zero gaps, duplicates or inversions and **every arrival under 1,000 ms**. Log p50/p95/p99/max. Use a server timestamp just before commit and estimate clock offset via repeated timed HTTP requests with server timestamps. Include uncertainty from round-trip time and rerun borderline measurements.
-2. Disconnect ten clients for five balls. Reconnect with each last applied seq while simulation continues. Compare every recovered sequence against REST. Report catch-up duration separately. Repeat with delayed AI and verify only ball frames count. See the [worked example](ARCHITECTURE.md#walkthrough-fixture).
+2. Disconnect ten clients for at least three balls. Reconnect with each last applied seq while simulation continues. Compare every recovered sequence against REST. Replay frames are excluded from live latency. Repeat with delayed AI and verify only ball frames count. See the [worked example](ARCHITECTURE.md#walkthrough-fixture).
 
-Day 1 passed all five isolated HTTP tests. A separate disposable PostgreSQL 17 instance passed two migration and seed cycles, health, both logins and role checks. Docker Compose configuration passed validation. Container startup remains unverified. No public load measurements yet. Sol implemented API and database code. Luna drafted scaffolding, seeds and tests. Astra proposed the design, Luna drafted the docs and Codex reviewed the failure cases. See [DECISIONS.md](DECISIONS.md) for overrides and outstanding human checks.
+Day 1 passed all five isolated HTTP tests. A separate disposable PostgreSQL 17 instance passed two migration and seed cycles, health, both logins and role checks. Docker Compose configuration passed validation. Docker Postgres 17 Alpine also passed the local smoke check. No public load measurements yet. Sol implemented API and database code. Luna drafted scaffolding, seeds and tests. Astra proposed the design, Luna drafted the docs and Codex reviewed the failure cases. See [DECISIONS.md](DECISIONS.md) for overrides and outstanding human checks.

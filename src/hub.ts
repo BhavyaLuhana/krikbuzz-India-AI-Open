@@ -1,3 +1,4 @@
+import { leaderboard } from './predictions.js';
 import type { Server } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -12,6 +13,22 @@ const maxBytes = 512 * 1024;
 class Fan {
   pending: Frame[] | null = [];
   alive = true;
+  private extras: {seq:number,data:string}[] = [];
+
+  event(seq:number, data:string) {
+    if (this.socket.readyState !== WebSocket.OPEN) return;
+    if (this.pending || seq > this.cursor) {
+      if (this.extras.length >= 256) return this.socket.terminate();
+      this.extras.push({seq,data});
+    } else if (this.socket.bufferedAmount <= maxBytes) this.socket.send(data);
+    else this.socket.terminate();
+  }
+
+  flush() {
+    const queued = this.extras;
+    this.extras = [];
+    for (const frame of queued) this.event(frame.seq, frame.data);
+  }
   constructor(readonly socket: WebSocket, private cursor: number) {}
 
   send(frame: Frame) {
@@ -23,6 +40,7 @@ class Fan {
     }
     this.socket.send(frame.data);
     this.cursor = frame.seq;
+    if (!this.pending && this.extras.length) this.flush();
   }
 
   publish(frame: Frame) {
@@ -55,10 +73,11 @@ class Fan {
       this.send(frame);
     }
     this.pending = null;
+    this.flush();
   }
 }
 
-export function attachHub(server: Server, pool: Pool, initialHead: number) {
+export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
   wss.on('connection', (socket, req) => {
@@ -77,6 +96,11 @@ export function attachHub(server: Server, pool: Pool, initialHead: number) {
     });
   });
 
+  function emit(frame:object) {
+    const data = JSON.stringify(frame);
+    const seq = 'seq' in frame && typeof frame.seq === 'number' ? frame.seq : 0;
+    for (const fan of fans) fan.event(seq, data);
+  }
   let published = initialHead;
   let active = false;
   let requested = false;
@@ -94,6 +118,13 @@ export function attachHub(server: Server, pool: Pool, initialHead: number) {
           const frame = encode(ball);
           for (const fan of fans) fan.publish(frame);
           published = ball.seq;
+          afterBall?.();
+          if (afterBall && fans.size && (ball.score.legalBalls <= 1 ||
+            ball.legal && ball.score.legalBalls % 6 === 0 ||
+            ball.score.wickets === 10 || (ball.score.target !== null && ball.score.runs >= ball.score.target))) {
+            void leaderboard(pool).then(entries => emit({type:'leaderboard',entries}))
+              .catch(() => console.warn('Leaderboard refresh failed'));
+          }
         }
         if (batch.length === 256) requested = true;
       }
@@ -114,7 +145,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number) {
       }
     }
   }, 20000);
-  return {wake, stop() {
+  return {wake, emit, hasAudience: () => fans.size > 0, stop() {
     stopped = true;
     clearInterval(poll);
     clearInterval(heartbeat);

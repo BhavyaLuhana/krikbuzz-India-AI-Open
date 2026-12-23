@@ -1,3 +1,6 @@
+import { ask } from './ask.js';
+import { predictions } from './predictions.js';
+import { chat } from './chat.js';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
@@ -32,7 +35,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json({ error: message });
 };
 
-export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () => {}): express.Express {
+export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () => {}, publish: (frame:object)=>void = () => {}): express.Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -46,6 +49,8 @@ export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () =
 
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/auth', authRouter(pool, jwtSecret));
+
+  app.use('/api/matches/demo', predictions(pool, jwtSecret), chat(pool, jwtSecret, publish), ask(pool));
 
   app.get('/api/matches', async (_req, res) => {
     res.json(await snapshot(pool));

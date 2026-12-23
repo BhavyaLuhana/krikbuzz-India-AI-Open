@@ -1,3 +1,4 @@
+import { startCommentary } from './commentary.js';
 import 'dotenv/config';
 import { createServer } from 'node:http';
 import { attachHub } from './hub.js';
@@ -26,8 +27,10 @@ pool.on('error', (error) => {
 });
 
 const initialHead = await head(pool);
-const server = createServer(createApp(pool, jwtSecret, () => hub.wake()));
-const hub = attachHub(server, pool, initialHead);
+const server = createServer(createApp(pool, jwtSecret, () => hub.wake(), frame => hub.emit(frame)));
+const worker = startCommentary(pool, frame => hub.emit(frame), () => hub.hasAudience());
+const hub = attachHub(server, pool, initialHead, () => worker.wake());
+worker.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
 
@@ -55,6 +58,7 @@ async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   clearTimeout(timer);
+  worker.stop();
   hub.stop();
 
   try {

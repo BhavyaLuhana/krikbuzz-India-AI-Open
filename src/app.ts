@@ -1,6 +1,10 @@
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { authRouter, requireAuth, requireAdmin } from './auth.js';
+import { snapshot, advance } from './engine.js';
+import { readPage, head, parseSince } from './history.js';
 
 const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) {
@@ -28,7 +32,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json({ error: message });
 };
 
-export function createApp(pool: Pool, jwtSecret: string): express.Express {
+export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () => {}): express.Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -36,18 +40,77 @@ export function createApp(pool: Pool, jwtSecret: string): express.Express {
     res.status(200).json({ status: 'ok' });
   });
 
+  app.get('/api/time', (_req, res) => {
+    res.json({ now: Date.now() });
+  });
+
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/auth', authRouter(pool, jwtSecret));
+
+  app.get('/api/matches', async (_req, res) => {
+    res.json(await snapshot(pool));
+  });
+
+  app.get('/api/matches/:id/balls', async (req, res) => {
+    if (req.params.id !== 'demo') {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const since = parseSince(req.query.since);
+    if (since === null) {
+      res.status(400).json({ error: 'Invalid since' });
+      return;
+    }
+
+    const through = await head(pool);
+    const abort = new AbortController();
+    const onClose = () => abort.abort();
+    res.on('close', onClose);
+    let cursor = since;
+    let first = true;
+    res.type('json');
+    try {
+      while (cursor < through && !res.destroyed) {
+        const page = await readPage(pool, cursor, through);
+        if (res.destroyed) return;
+        if (page.length === 0) break;
+
+        const prefix = first ? '{"balls":[' : ',';
+        const chunk = prefix + page.map(ball => JSON.stringify(ball)).join(',');
+        first = false;
+        cursor = page[page.length - 1].seq;
+        if (!res.write(chunk) && !res.destroyed) {
+          await once(res, 'drain', { signal: abort.signal });
+        }
+      }
+      if (!res.destroyed) res.end(first ? '{"balls":[]}' : ']}');
+    } catch (error) {
+      if (!abort.signal.aborted) throw error;
+    } finally {
+      res.off('close', onClose);
+    }
+  });
 
   app.post(
     '/api/matches/:id/simulate',
     requireAuth(pool, jwtSecret),
     requireAdmin,
-    (_req, res) => {
-      res.status(501).json({ error: 'Simulator not implemented' });
+    async (req, res) => {
+      if (req.params.id !== 'demo') {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+      const ball = await advance(pool, true);
+      if (!ball) throw new Error('Forced simulation returned no ball');
+      res.status(200).json(ball);
+      wake();
     },
   );
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Not found' });
+  });
+  app.use(express.static(fileURLToPath(new URL('../web/dist/', import.meta.url))));
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });

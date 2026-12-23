@@ -1,4 +1,8 @@
 import 'dotenv/config';
+import { createServer } from 'node:http';
+import { attachHub } from './hub.js';
+import { head } from './history.js';
+import { advance } from './engine.js';
 import pg from 'pg';
 import { createApp } from './app.js';
 
@@ -21,16 +25,37 @@ pool.on('error', (error) => {
   console.error('Unexpected database pool error:', error);
 });
 
-const app = createApp(pool, jwtSecret);
-const server = app.listen(port, '0.0.0.0', () => {
+const initialHead = await head(pool);
+const server = createServer(createApp(pool, jwtSecret, () => hub.wake()));
+const hub = attachHub(server, pool, initialHead);
+let timer: NodeJS.Timeout;
+let shuttingDown = false;
+
+async function tick() {
+  let wait = 150;
+  try {
+    const ball = await advance(pool);
+    if (ball) {
+      hub.wake();
+      wait = 2490;
+    }
+  } catch (error) {
+    console.error('Simulator tick failed', error);
+    wait = 1000;
+  }
+  if (!shuttingDown) timer = setTimeout(tick, wait);
+}
+
+server.listen(port, '0.0.0.0', () => {
+  void tick();
   console.log(`Krikbuzz listening on port ${port}`);
 });
-
-let shuttingDown = false;
 
 async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
+  clearTimeout(timer);
+  hub.stop();
 
   try {
     if (server.listening) {

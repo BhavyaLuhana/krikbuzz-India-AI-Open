@@ -89,7 +89,9 @@ async function verify(states, first, last) {
       seen.add(ball.seq);
       previous = ball.seq;
       assert(map.has(ball.seq), 'REST missing ' + ball.seq);
-      assert(isDeepStrictEqual(ball, map.get(ball.seq)), 'REST mismatch at ' + ball.seq);
+      // Commentary can finish between live delivery and the REST comparison.
+      const core = ({ commentary, commentarySource, ...delivery }) => delivery;
+      assert(isDeepStrictEqual(core(ball), core(map.get(ball.seq))), 'REST mismatch at ' + ball.seq);
       assert(Number.isFinite(ball.recordedAt), 'invalid recordedAt');
       latency.push(received + offset - ball.recordedAt);
     }

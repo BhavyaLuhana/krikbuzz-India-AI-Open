@@ -67,7 +67,7 @@ test('invalid and duplicate signup and wrong credentials', async () => {
   assert.equal((await request('/api/auth/login', { ...account, password: 'wrong-password' })).status, 401);
 });
 test('admin simulation enforces authentication and current database role', async () => {
-  const path = '/api/matches/demo/simulate';
+  const path = '/api/matches/unknown/simulate';
   const { body: { token, user: { id: userId } } } =
     await request('/api/auth/signup', { ...credentials, email: 'roles@example.com' });
   assert.equal((await request(path, {})).status, 401);
@@ -76,7 +76,7 @@ test('admin simulation enforces authentication and current database role', async
   const expired = jwt.sign({}, secret, { subject: userId, expiresIn: -1 });
   assert.equal((await request(path, {}, expired)).status, 401);
   await db.query('UPDATE users SET role = $1 WHERE id = $2', ['admin', userId]);
-  assert.equal((await request(path, {}, token)).status, 501);
+  assert.equal((await request(path, {}, token)).status, 404);
   await db.query('UPDATE users SET role = $1 WHERE id = $2', ['fan', userId]);
   assert.equal((await request(path, {}, token)).status, 403);
 });

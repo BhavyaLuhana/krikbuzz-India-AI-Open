@@ -25,10 +25,10 @@ try {
     assert.equal(login.status, 200);
     const { token, user } = await login.json();
     assert.equal(user.role, role);
-    const simulate = await fetch(base + '/api/matches/demo/simulate', {
+    const simulate = await fetch(base + '/api/matches/unknown/simulate', {
       method: 'POST', headers: { Authorization: 'Bearer ' + token },
     });
-    assert.equal(simulate.status, role === 'fan' ? 403 : 501);
+    assert.equal(simulate.status, role === 'fan' ? 403 : 404);
     console.log(role, 'login', login.status, 'simulate', simulate.status);
   }
 } finally {

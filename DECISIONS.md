@@ -1,0 +1,28 @@
+# Krikbuzz Live decision log
+
+## 23 Dec 2026 · Design review
+
+Proposals only. No runtime results yet.
+
+| Decision | Why | How to challenge it |
+|---|---|---|
+| One Node service, one PostgreSQL database | A single writer and one local socket registry fit the 50-client target. Deployments disconnect sockets. | Restart after commit and before broadcast. Reconnect with the old cursor and check the missing delivery arrives once. |
+| Use pg with explicit SQL | Astra suggested Prisma. Direct SQL makes the shared match row lock and replay range visible in the walkthrough. | Race two identical predictions against a first-ball wide. At most one can succeed, and none after the wide commits. |
+| Keep innings IDs increasing across demo loops | Resetting IDs reuses prediction keys and lets stale tabs bet on a new match. | Leave a tab offline through a loop. Verify the old prediction is rejected and sequence numbers continue. |
+| Limit the model to choosing a supported question type | A plausible number can still be wrong. The server can trace each answer to a fixed query at a known delivery. | Seed tied scorers, extras and a fake player. Check exact answers and refusals. |
+| Pay for always-on compute and persistent Postgres | The judging window exceeds the free database lifetime. | Check billing, service health and database growth through 31 Jan 2027. |
+
+### AI involvement
+
+Astra proposed the replay boundary, guardrails and schedule. Luna was assigned the documentation drafts. Codex reviewed the race cases, hosting constraints and cost of continuous commentary. The entrant's own review and test evidence are pending.
+
+For each build step record the date, AI suggestion, human decision, reproduction, fix, test result and commit reference. Keep failed runs alongside the passing rerun.
+
+## Day 1 · API and authentication
+
+Sol implemented Express, SQL migration and auth. Luna drafted the setup files, seed and HTTP tests. Codex integrated them, added a setup script and Render blueprint, and verified the following.
+
+- The isolated database ran out of memory in the sandbox. Outside it the first run passed 4/5. The wrong-password fixture was shorter than the minimum, so validation returned 400. Split malformed input from valid-length bad credentials (401). Added a concurrent duplicate signup and role revocation check. Clean install, build and 5/5 tests passed.
+- Docker Compose validated but the Windows system drive filled during the PostgreSQL download. Stopped Docker and ran a disposable PostgreSQL 17 server on a separate drive. Migration and seeding passed twice. The smoke script verified health, both seeded logins and fan 403 versus admin 501. The temporary database was removed. No simulator exists yet.
+- The JWT identifies a user. The database supplies the current role on each protected request, so revocation works without waiting for token expiry.
+- Public deployment, phone check and entrant review remain pending. No commits created.

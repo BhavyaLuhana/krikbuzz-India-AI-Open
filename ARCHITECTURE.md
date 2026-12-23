@@ -1,0 +1,96 @@
+﻿# Krikbuzz Live | One delivery history, three proofs
+
+Fans can check which deliveries they missed, why a prediction earned points and which balls support an AI answer. All three views use the same permanent key, `(match_id, seq)`.
+
+## Walkthrough fixture
+
+Start at 32/1 after 4.5 overs, with A on 14 and the next highest on 13. The fifth over has yielded five runs. The fan predicted 0–5 before it started.
+
+| Seq | Delivery | Score | What the fan can verify |
+| --- | --- | --- | --- |
+| 80 | Last ball before going offline | 32/1 · 4.5 | The client has applied through 80 |
+| 81 | Wide | 33/1 · 4.5 | Over total reaches six, prediction stays locked |
+| 82 | A hits four | 37/1 · 5.0 | Ten runs in the over, adjacent bucket earns 3 points |
+| 83 | Dot to B | 37/1 · 5.1 | Sixth over locked, run rate 7.16 |
+
+Reconnect with `since=80`. Force 82 to commit after socket registration but before reading H, and 83 during replay. Even if both are buffered, the socket must receive **81, 82, 83** exactly once. Show “Caught up · 2 missed balls” for replay through 82. Ask “Who leads this innings?” at 83. The answer “A leads with 18 runs” opens A's scoring deliveries through 83. The wide belongs only to the team. These are expected results for a synthetic fixture.
+
+## Scope and assumptions
+
+Design only. One always-live `demo` match runs simulated limited-overs innings. A single paid Render web instance owns simulation and WebSocket fan-out initially. PostgreSQL is the source of truth. The target is under one second from ball commit to connected clients, subject to network latency. Paid hosting and Gemini credentials must be provisioned.
+
+## Components
+
+```mermaid
+flowchart LR
+  C[React mobile client] -->|HTTP and WebSocket| S[Express and ws on Render]
+  S --> D[(Render Postgres)]
+  S --> B[Ball simulator]
+  B -->|transaction| D
+  B -->|after commit| H[Match hub]
+  H --> C
+  D --> Q[AI jobs worker]
+  Q --> G[Gemini]
+  Q --> D
+  Q -->|commentary event| H
+  S -->|grounded Ask and moderation| G
+```
+
+Serve Vite build from Express for same-origin requests. Use password hashing with Argon2id and signed, expiring JWTs. Verify role from the database for protected admin operations. Signup never accepts a role. Validate request bodies and parameter bounds.
+
+## Data model
+
+| Table | Key fields and constraints |
+| --- | --- |
+| users | id, unique normalized email, password_hash, name, role |
+| matches | id, status, next_seq, next_due_at, innings, over, over_started, legal_count, score snapshot |
+| balls | match_id, seq, innings, over, recorded_at, legal_ball_index, batter, bowler, bat_runs, extras_type, extras_runs, wicket_kind, dismissed_player; primary key (match_id,seq) |
+| predictions | match_id, innings, over, user_id, bucket, points nullable; unique (match_id,innings,over,user_id) |
+| chats | id, match_id, user_id, text, created_at |
+| commentary | match_id, seq, text, source; unique (match_id,seq) |
+| ai_jobs | id, match_id, seq, state, attempts, available_at |
+
+The primary key covers replay. Index balls by (match_id, innings, seq), predictions by match and user, and chat by match and creation time. Store player identities consistently. Retain explicit extra and dismissal types.
+
+## Ball ordering and replay
+
+Target a delivery every 2.5 seconds with a three-second maximum gap. Timer and admin simulate action use the same writer. Recheck next_due_at under lock to suppress duplicate ticks during deploy overlap. A transaction locks the match row, allocates its next sequence, inserts the ball and a commentary job, advances state and scores any completed over. Broadcast only after commit. A single per-match publisher serializes committed events in sequence order.
+
+On WebSocket upgrade validate matchId and nonnegative since. Register the socket in buffering mode before querying the database. Read the committed high-water mark H and fetch since < seq <= H in ascending order. Send replay, discard buffered ball events through H, then drain later buffered events in order. Switch to live delivery atomically with draining on the event loop. Track last sent seq and discard duplicates. If a gap appears, recover from storage before sending later balls. Bound buffers and disconnect slow clients so they can reconnect from their last applied seq. GET /balls uses the same exclusive lower bound. Clients save score and cursor together after applying each contiguous ball. On cold start GET /api/matches includes a score snapshot, recent balls and matching cursor to avoid downloading weeks of history. Explicit since=0 still returns every delivery. Page reads internally against a fixed H. Reject future cursors.
+
+Initialize a publication cursor before accepting sockets. On commit wake one drain loop that reads committed rows above the cursor in order. Also check every 250 ms for lost wake-ups or writes during deploy overlap. A crash drops sockets, so clients replay from their own applied cursors. Send heartbeats and reconnect with jittered backoff.
+
+Hold commentary during catch-up and merge by seq after its ball. Include stored commentary on REST reads and replay. Refresh the leaderboard after reconnect.
+
+## Scoreboard and predictions
+
+Derive runs from bat runs plus extras. Wides and no-balls do not increment legal deliveries. Byes and leg byes do. Count only valid dismissals, including the special dismissal rules on illegal deliveries. Overs display uses integer division and remainder by six. Run rate is runs times six divided by legal balls, or zero before the first legal ball.
+
+Use zero-based over numbers and one-based innings. Accept predictions only for the next unstarted over. Lock the match row in the prediction transaction to serialize against the first delivery, including an illegal delivery. Score the completed over using all its runs including extras. Buckets are ordered 0-5, 6-10, 11+. Award 10 for exact, 3 for adjacent, otherwise 0. Update only unscored predictions in the completion transaction. Sum points for the current two-innings game, break ties by user ID and publish a leaderboard event after settlement. Expose the open target in every snapshot and ball. During an over accept picks for the following scheduled over. Between overs keep that target until its first delivery. Void unfinished overs on early innings end. Display index 4 as “Over 5”.
+
+## AI and chat
+
+Persist the ball and broadcast without waiting for Gemini. A background worker claims durable jobs, uses only that ball's data, applies a 1.5-second timeout and saves a one-line commentary. On failure use a deterministic factual template. Publish a separate `commentary` event with seq and text. Recover expired claims after restart. Keep one job per delivery. Constrain generation to compatible phrases with factual slots filled from that ball. Record fallbacks separately from AI successes.
+
+Ask supports a bounded set of stored-data questions such as top scorer and current score. Map recognized questions to parameterized queries and calculate statistics in SQL or TypeScript. Gemini returns only an intent from a fixed list. Validate scope, question shape and roster references independently. Reject ambiguous or multi-part requests. The server selects a fixed query, pins it to the innings and committed sequence H, and renders the entire answer. For top scorer group by batter and sum bat_runs through H, returning all ties. Attach evidence with innings, H and contributing sequences alongside answer. On provider failure support exact known question patterns or refuse. Refuse unsupported questions. Test fabricated numbers, missing data and prompt injection.
+
+Chat uses a per-user sliding window of five submissions per ten seconds in the initial single process. Reject excess with 429. Apply length and local abuse filters, then Gemini moderation. Fail closed on moderation outages with 503 and do not publish. Return 422 for blocked content. Persist approved messages before broadcasting a separate chat event to the match.
+
+## Scale and failure handling
+
+The first deployment uses one instance to keep ordering and rate limits simple. At 100,000 fans, socket memory, egress and event-loop fan-out become bottlenecks. Add Redis pub/sub across sharded hubs, shared rate limits, bounded queues and a durable outbox for cross-instance delivery. Keep PostgreSQL sequence allocation authoritative and recover missed events from it. Elect a single simulator owner using a database lease. At 500 bytes per ball, 100,000 fans need about 50 MB per delivery before protocol overhead. Serialize once per hub. Prediction bursts will contend on the match row. Move admission to a per-over gate with shared locks for picks and an exclusive lock for closure, then batch settlement outside the delivery transaction. Generate commentary once per ball and cap Ask usage per user. Batch reads, pool connections and isolate AI workers with concurrency limits. Redis delivery alone cannot guarantee replay.
+
+## Delivery plan
+
+| Date | Work and verification |
+| --- | --- |
+| Dec 23 | Deploy paid skeleton and health endpoint, migrations, auth and roles. Verify public health and login. |
+| Dec 24 | Simulator, scoreboard, persistent balls, WebSocket replay. Test extras, reconnect races and 50 clients. |
+| Dec 25 | Predictions, leaderboard, chat moderation, commentary and grounded Ask. Test locks, scoring and AI failures. |
+| Dec 26 | Responsive UI, accessibility, contract tests, load test on live URL, documentation and submission checks. |
+
+Prioritize M1-M7. Defer Redis, innings highlights and bonuses until mandatory tests pass. Load test records commit-to-receive latency where clocks permit, interarrival latency, sequence gaps and reconnect completeness. Test a connection opened during a ball commit.
+
+## Operational assumptions
+
+Simulation uses deterministic generated deliveries and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. Deployment, load results and model behavior remain unverified until implementation.

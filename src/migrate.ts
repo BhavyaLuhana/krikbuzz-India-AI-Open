@@ -13,7 +13,7 @@ async function migrate(): Promise<void> {
   try {
     await client.connect();
     // Both src/ and dist/ are directly below the project root.
-    for (const file of ['001.sql', '002.sql']) {
+    for (const file of ['001.sql', '002.sql', '003.sql', '004.sql', '005.sql']) {
       const sql = await readFile(new URL(`../db/${file}`, import.meta.url), 'utf8');
       await client.query(sql);
       console.log(`Applied db/${file}`);

@@ -2,11 +2,10 @@ services:
   - type: web
     name: krikbuzz-live
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
     buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run migrate && npm run seed
-    startCommand: npm start
+    startCommand: npm run migrate && npm run seed && npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION

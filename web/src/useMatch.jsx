@@ -202,6 +202,18 @@ export function useMatch() {
           if (signal.aborted || socket !== ws) return;
           try {
             const ball = JSON.parse(event.data);
+            if (ball.type !== 'ball') {
+              if (ball.type === 'commentary') {
+                const existing = archive.get(ball.seq) ?? pending.get(ball.seq);
+                if (existing) {
+                  const updated = {...existing, commentary:ball.text, commentarySource:ball.source};
+                  if (archive.has(ball.seq)) { archive.set(ball.seq, updated); publish(); }
+                  else pending.set(ball.seq, updated);
+                }
+              }
+              window.dispatchEvent(new CustomEvent('krikbuzz', {detail:ball}));
+              return;
+            }
             if (!isBall(ball)) return;
             receive([ball]);
             if (pending.size) {
@@ -262,5 +274,3 @@ export function useMatch() {
 
   return { ...match, retryHistory };
 }
-
-

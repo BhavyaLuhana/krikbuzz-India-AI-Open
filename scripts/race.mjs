@@ -3,6 +3,9 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import jwt from 'jsonwebtoken';
+import { createApp } from '../dist/app.js';
 import pg from 'pg';
 import { advance, snapshot } from '../dist/engine.js';
 
@@ -16,7 +19,23 @@ let created = false;
 try {
   await admin.query('CREATE SCHEMA ' + schema);
   created = true;
+  await pool.query(await readFile('db/001.sql','utf8'));
   await pool.query(await readFile('db/002.sql','utf8'));
+  await pool.query(await readFile('db/003.sql','utf8'));
+  const key = randomUUID();
+  const server = createApp(pool,key).listen(0,'127.0.0.1');
+  try {
+    await once(server,'listening');
+    const {rows:[user]} = await pool.query("INSERT INTO users(name,email,password_hash) VALUES ('Fan','fan@test.example','unused') RETURNING id");
+    const token = jwt.sign({},key,{subject:user.id,expiresIn:60});
+    const pick = () => fetch('http://127.0.0.1:' + server.address().port + '/api/matches/demo/predictions',{
+      method:'POST',headers:{'Content-Type':'application/json',authorization:'Bearer '+token},
+      body:JSON.stringify({innings:1,over:0,bucket:'6-10'})});
+    const outcomes = await Promise.all(Array.from({length:10},pick));
+    assert.equal(outcomes.filter(r=>r.status===201).length,1);
+    assert.equal(outcomes.filter(r=>r.status===409).length,9);
+    console.log('10 concurrent predictions committed one pick.');
+  } finally { server.close(); }
   const ticks = await Promise.all(Array.from({length: 10}, () => advance(pool)));
   assert.equal(ticks.filter(Boolean).length, 1);
   const writes = await Promise.all(Array.from({length: 20}, () => advance(pool, true)));
@@ -29,7 +48,7 @@ try {
   await pool.end();
   try {
     if (created) {
-      await admin.query('DROP TABLE IF EXISTS ' + schema + '.balls, ' + schema + '.matches');
+      await admin.query('DROP TABLE IF EXISTS ' + schema + '.users, ' + schema + '.predictions, ' + schema + '.balls, ' + schema + '.matches');
       await admin.query('DROP SCHEMA ' + schema);
     }
   } finally {

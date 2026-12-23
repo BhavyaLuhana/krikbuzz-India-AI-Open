@@ -10,7 +10,7 @@ import { advance, snapshot, scoreBall } from '../dist/engine.js';
 test('simulate, reconstruct innings across games, and replay multiple REST pages', async t => {
   const db = new PGlite();
   t.after(() => db.close());
-  for (const name of ['001', '002']) await db.exec(await readFile('db/' + name + '.sql', 'utf8'));
+  for (const name of ['001', '002', '003', '005']) await db.exec(await readFile('db/' + name + '.sql', 'utf8'));
   const pool = {query: db.query.bind(db), connect: async () => ({query:db.query.bind(db), release() {}})};
   const secret = 'test-only-in-memory-signing-secret';
   const {rows:[admin]} = await db.query("INSERT INTO users(email,name,role,password_hash) VALUES ('admin@test.dev','Admin','admin','unused') RETURNING id");

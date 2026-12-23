@@ -1,3 +1,4 @@
+import { settle } from './predictions.js';
 import type { Pool } from 'pg';
 
 export interface Score {
@@ -186,6 +187,7 @@ export async function advance(pool: Pool, force = false): Promise<Ball | null> {
       batter, bowler, ...delivery, legal, score: updated, recordedAt: Date.now(),
     };
     await client.query(`INSERT INTO balls (match_id, seq, payload) VALUES ('demo', $1, $2)`, [seq, ball]);
+    await settle(client, ball);
     await client.query(`
       UPDATE matches SET seq = $1, score = $2, striker = $3, non_striker = $4,
         next_due_at = clock_timestamp() + interval '2500 milliseconds'

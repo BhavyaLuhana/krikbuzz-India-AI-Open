@@ -36,3 +36,11 @@ Sol implemented the transaction, snapshot, routes and React scoreboard. Luna dra
 - A controlled replay test blocks the history read, publishes an overlapping 82 and a new 83, then deliberately skips the wake for 84. The expected stream is 81 through 84 once each.
 - The local PostgreSQL image had a damaged entrypoint. Switching to postgres:17-alpine recovered the empty volume. Docker and both account logins passed locally.
 - Budget changed the hosting choice to Render Free. The service can sleep, the simulator pauses during sleep and a free Render database has a shorter lifetime than the required judging window. Public load and mobile verification remain open.
+
+## Day 3 · Fan interactions and AI
+
+- Astra defined the transaction and event ordering, constrained AI output and integrated the modules. Sol built the prediction and chat routes, authentication controls, stadium artwork and community UI. Luna drafted the lifecycle and scoring tests.
+- Prediction writes and deliveries contend on the same match row. The actual latest delivery determines the next over, even when the first delivery is a wide. A unique key prevents duplicate submissions. Settlement runs in the ball transaction. Unfinished picks are voided.
+- The previous load test compared every JSON property. Commentary may arrive after the ball. Compare immutable delivery fields only, preserving every sequence and scoring check.
+- Store pending commentary on the ball itself. The indexed queue survives restarts without a separate broker. A conditional update wins publication once. A failed provider produces a labeled factual template.
+- Render Day 2 passed 5,000 live deliveries with maximum estimated latency 420 ms. Re-run after Day 3 is deployed.

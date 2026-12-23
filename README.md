@@ -2,7 +2,7 @@
 
 A live five-over match between Mumbai Waves and Delhi Falcons. The score, ball feed and innings scorecard update together. Switch innings or filter boundaries and wickets while the match continues.
 
-**Day 2** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Predictions, chat and AI remain planned. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
+**Day 3** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
 
 ## Stack
 
@@ -53,7 +53,7 @@ Open [the match centre](http://localhost:3000). The simulator resumes from the l
 | SEED_ADMIN_PASSWORD | Local/test seed password |
 | PORT | Render-provided HTTP port |
 
-Provide secrets through Render environment settings. Ignore .env before the first commit. The checked-in .env.example contains placeholders only. Gemini configuration is deferred.
+Provide secrets through Render environment settings. Ignore .env before the first commit. The checked-in .env.example contains placeholders only. Set GEMINI_API_KEY in .env locally and in the Render web service environment. Restart after editing. GEMINI_MODEL defaults to gemini-3.1-flash-lite. Without a key, supported statistical questions use deterministic matching, commentary uses templates and moderation rejects chat submissions with 503. The API key stays server-side. Sign in or register from the header to predict or chat.
 
 ## Test accounts
 
@@ -61,7 +61,7 @@ Local seed identities are `fan@krikbuzz.test` and `admin@krikbuzz.test`, with pa
 
 ## API
 
-Health, signup, login, matches, balls, WebSocket and simulation are implemented. Admin simulation appends one delivery immediately. Other routes below are planned. Passwords require 8–128 characters. Tokens expire after 24 hours.
+Health, signup, login, matches, balls, WebSocket and simulation are implemented. Admin simulation appends one delivery immediately. Prediction and chat writes need a bearer token. GET /api/matches/demo/predictions returns your open target and picks. GET /api/matches/demo/chat returns the latest 50 messages. Ask is public. Ball cursors ignore commentary, chat and leaderboard frames. Passwords require 8–128 characters. Tokens expire after 24 hours.
 
 All protected HTTP routes use `Authorization: Bearer <token>`. JSON bodies use the following exact field names.
 
@@ -83,18 +83,26 @@ Buckets are `0-5`, `6-10`, `11+`. Chat and prediction submission require authent
 
 ## Deployment
 
-[Render service](https://krikbuzz-india-ai-open.onrender.com) · The owner verified Day 1 health. Day 2 requires a new deployment. Use the existing manually configured Free Node service with a blank root, build `npm ci --include=dev && npm run build`, start `npm run migrate && npm run seed && npm start`, and health check `/api/health`. Keep the same database and seed credentials across deploys. No pre-deploy command is needed. The simulator pauses during sleep and resumes on wake without inventing deliveries.
+[Render service](https://krikbuzz-india-ai-open.onrender.com) · Day 2 passed the deployed test. Day 3 needs a new deployment. Use the existing manually configured Free Node service with a blank root, build `npm ci --include=dev && npm run build`, start `npm run migrate && npm run seed && npm start`, and health check `/api/health`. Keep the same database and seed credentials across deploys. No pre-deploy command is needed. The simulator pauses during sleep and resumes on wake without inventing deliveries.
 
 [Render supports long-lived WebSockets](https://render.com/docs/websocket). Use wss on the public URL. [Free instances](https://render.com/docs/free) have idle sleep for web services and a 30-day database lifetime.
 
-Plan for database continuity through 31 January 2027. At 2.5 seconds per delivery, continuous commentary alone needs 24 requests/minute and 34,560/day. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) and cost before enabling the loop. Reserve capacity for moderation and Ask.
+Plan for database continuity through 31 January 2027. Gemini chooses verified commentary wording for new delivery types. Cache the wording choice and fill in current player names and runs. Commentary requests are limited to four per minute with viewers. Idle play and outages use templates. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) for moderation and Ask.
 
-Run the local server in one terminal and the load script in another. The final argument is deliveries per client. Only run against the public service after the Day 2 deployment.
+Run the local server in one terminal and the load script in another. The final argument is deliveries per client. Only run against the public service after deploying the matching revision.
 
 ```powershell
 npm.cmd run test:load -- http://localhost:3000 100
 npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
 ```
+
+## Day 3 local verification
+
+17 automated tests passed. Ten competing submissions for one pick accepted exactly one. With fallback commentary, 50 sockets received 5,000 events with no gaps or duplicates and 17.5 ms maximum latency. A shorter rerun with Gemini enabled received 500 deliveries at 9.5 ms maximum. Both reconnect checks passed. A browser login, prediction, top-scorer query and moderated chat between two browser sessions were exercised locally. A provider outage returns 503 for chat. The public deployment requires a separate run.
+
+## Day 2 deployed results
+
+50 clients on Render received 100 consecutive balls (13–112) each. All 5,000 matched REST, with zero gaps or duplicates. Median 80 ms, p95 118 ms, p99 232 ms, max 420 ms. Estimated clock uncertainty ±44 ms. Ten clients recovered 114–116 and continued with 117. This was an awake instance. Cold starts remain a risk.
 
 ## Day 2 local results
 
@@ -111,4 +119,4 @@ Run contract tests for every row above and unit tests for score, bucket boundari
 1. Connect 50 clients at the same current cursor. Once all are ready, capture 100 consecutive live balls. Compare each stream with REST over the same range. Require 5,000 unique client–ball pairs, zero gaps, duplicates or inversions and **every arrival under 1,000 ms**. Log p50/p95/p99/max. Use a server timestamp just before commit and estimate clock offset via repeated timed HTTP requests with server timestamps. Include uncertainty from round-trip time and rerun borderline measurements.
 2. Disconnect ten clients for at least three balls. Reconnect with each last applied seq while simulation continues. Compare every recovered sequence against REST. Replay frames are excluded from live latency. Repeat with delayed AI and verify only ball frames count. See the [worked example](ARCHITECTURE.md#walkthrough-fixture).
 
-Day 1 passed all five isolated HTTP tests. A separate disposable PostgreSQL 17 instance passed two migration and seed cycles, health, both logins and role checks. Docker Compose configuration passed validation. Docker Postgres 17 Alpine also passed the local smoke check. No public load measurements yet. Sol implemented API and database code. Luna drafted scaffolding, seeds and tests. Astra proposed the design, Luna drafted the docs and Codex reviewed the failure cases. See [DECISIONS.md](DECISIONS.md) for overrides and outstanding human checks.
+Day 1 passed all five isolated HTTP tests. A separate disposable PostgreSQL 17 instance passed two migration and seed cycles, health, both logins and role checks. Docker Compose configuration passed validation. Docker Postgres 17 Alpine also passed the local smoke check. See the Day 2 deployment results above. Sol implemented API and database code. Luna drafted scaffolding, seeds and tests. Astra proposed the design, Luna drafted the docs and Codex reviewed the failure cases. See [DECISIONS.md](DECISIONS.md) for overrides and outstanding human checks.

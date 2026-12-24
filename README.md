@@ -87,7 +87,7 @@ Buckets are `0-5`, `6-10`, `11+`. Chat and prediction submission require authent
 
 [Render supports long-lived WebSockets](https://render.com/docs/websocket). Use wss on the public URL. [Free instances](https://render.com/docs/free) have idle sleep for web services and a 30-day database lifetime.
 
-Follow the [database continuity guide](DATABASE-CONTINUITY.md) before Render Postgres expires. With viewers, the worker requests a fresh line per delivery from verified fragments. At 2.5 seconds per delivery that can reach 24 requests per minute. Templates cover idle play, failure, cooldown and quota exhaustion. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) for moderation and Ask.
+Follow the [database continuity guide](DATABASE-CONTINUITY.md) before Render Postgres expires. With viewers, the worker samples Gemini under a shared request budget. Every delivery receives a checked line from current facts. The stored source is gemini, gemini-cache for a reused composition pattern, or template for a local fallback. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) for moderation and Ask.
 
 Run the local server in one terminal and the load script in another. The final argument is deliveries per client. Only run against the public service after deploying the matching revision.
 
@@ -167,9 +167,35 @@ The entrant reported 5,000 live arrivals for sequences 4897–4996, median 68.5 
 
 - M1 and M5 now reject locally abusive display names and moderate name and chat together. Historical names that match the local filter appear as Cricket Fan. Rate limits remain process-local.
 - M2 and M4 now draw deliveries independently of public sequence numbers. Only persisted outcomes drive replay.
-- M6 generates per-delivery commentary from verified fragments. The stored source distinguishes validated Gemini output and local fallback.
+- M6 generates per-delivery commentary from verified fragments. The stored source distinguishes fresh Gemini output, reused style and local fallback.
 - M7 preserves edits during chat submission and offers a keyboard-accessible retry on initial failure.
 
 The local production build passed 37 tests. A 360 px Chrome check verified manual retry and chat draft retention. With an artificial 700 ms provider delay and accelerated 180 ms simulation, 50 sockets received all 5,000 deliveries in order, maximum 7.5 ms, and ten reconnects passed. This checks isolation on PGlite. Retest the deployed service and physical phone before submission.
 
 **AI usage log.** Astra reviewed replay and grounding, replaced predictable simulation and checked integration. Sol implemented display-name protection and UI recovery. Luna drafted moderation regression tests. Review corrected a mock that intercepted localhost requests and updated the leaderboard fixture to include a real display name. See [decisions](DECISIONS.md) for earlier changes and limitations.
+
+## Gemini request limits
+
+The following optional settings are local traffic limits. Compare them with the [AI Studio limits for your model and project](https://aistudio.google.com/rate-limit) and reduce them where needed. Other applications may share the same quota. Any limit set to zero disables calls under that limit.
+
+| Variable | Default | Scope |
+| --- | ---: | --- |
+| GEMINI_RPM | 10 | All provider requests in a rolling minute |
+| GEMINI_RPD | 200 | All provider requests in a rolling 24 hours |
+| GEMINI_COMMENTARY_RPM | 2 | Background commentary, spaced by at least 30 seconds by default |
+| GEMINI_COMMENTARY_RPD | 50 | Background commentary in a rolling 24 hours |
+
+At normal match speed the default background cap reduces 24 potential calls a minute to two. After 50 background requests the worker uses the last verified style or a factual template until capacity returns. Counters reset on process restart and do not track other instances or token limits. A 429 pauses provider access across all features and logs the retry delay. Exact Ask patterns still work. Chat returns 503 when moderation cannot run and never publishes unchecked messages.
+
+## Reading the latency report
+
+Run the same 50-client command after deploying both the server and script changes. The strict one-second threshold includes clock uncertainty. The report includes every flagged sequence and the worst arrival. The original REST comparison and ten-client reconnect check still run.
+
+- matchedBroadcasts should normally be 100 for a 100-delivery test on one instance. The diagnostic buffer covers only the last 256 locally timed live broadcasts.
+- recordedToEnqueueMs covers the pre-insert timestamp through the end of the socket send loop. commitToEnqueueMs covers the part after commit.
+- estimatedAfterEnqueueMs compares the slowest arrival with the end of that loop. It includes proxy, transport, client scheduling and clock error. A small negative value is possible because earlier sockets can receive before the loop finishes.
+- spreadMs compares first and last arrival for the same sequence. late counts affected clients for that ball.
+- overlappingPingMs samples WebSocket round trips from three sockets. localPauseMs indicates a delayed 50 ms timer on the load generator. A null means no matching measurement. Neither metric proves a root cause.
+- Check clockStable before interpreting results. An inconsistent final clock calibration fails the run. Missing diagnostic data never changes the arrival threshold.
+
+In the previous Render run, 52 out of 5,000 arrivals exceeded the safe limit across sequences 6463, 6529 and 6531. Replay passed. The cause remains open. The new local PGlite run with an 800 ms mock provider and 180 ms simulation matched all 100 broadcast records and 5,000 arrivals, maximum 16.93 ms, with no gaps or duplicates. All ten reconnects passed. This build still needs a Render test.

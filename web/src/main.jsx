@@ -1,12 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMatch } from './useMatch.jsx';
 import { Community, Account } from './Community.jsx';
 import './styles.css';
 
 const teams = {
-  'Mumbai Waves': { short: 'MW', city: 'Mumbai', name: 'Waves', color: '#6edbc8', dark: '#123c48' },
-  'Delhi Falcons': { short: 'DF', city: 'Delhi', name: 'Falcons', color: '#f5ad79', dark: '#572b35' },
+  'Mumbai Waves': { short: 'MW', city: 'Mumbai', name: 'Waves', color: '#44edfa', dark: '#0b3678' },
+  'Delhi Falcons': { short: 'DF', city: 'Delhi', name: 'Falcons', color: '#ffae60', dark: '#9f203c' },
 };
 const statusText = { live: 'Live', connecting: 'Connecting', syncing: 'Catching up', offline: 'Offline', reconnecting: 'Reconnecting', error: 'Unavailable' };
 
@@ -28,7 +28,25 @@ function Crest({ name, size = 54 }) {
 }
 
 function Brand() {
-  return <div className="kb-brand"><span className="kb-brand-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30"><path d="M7 18 18 7l6 6-11 11z" fill="currentColor"/><path d="m19 6 3-3 7 7-3 3M7 26l-2 2" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"/><circle cx="24" cy="25" r="3" fill="#c9fa69"/></svg></span>krik<span>buzz</span><span className="kb-brand-dot">.</span></div>;
+  return <div className="kb-brand"><svg width="40" height="36" viewBox="0 0 44 36" aria-hidden="true">
+    <path d="M1 13h18M7 7h16M3 20h13M8 26h15" stroke="#cefa58" strokeWidth="3" strokeLinecap="round"/>
+    <circle cx="27" cy="17" r="15" fill="#cefa58"/>
+    <path d="M16 7q19 4 21 21M14 10q18 5 20 21" stroke="#121029" strokeWidth="2" fill="none"/>
+  </svg>krik<span>buzz</span></div>;
+}
+const links = [
+  ['match','Match centre','Live','M2 12h4l3-8 5 16 3-8h5'],
+  ['predict','Predict','Predict','M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5L22 2m-5 1v4h4'],
+  ['ask','Ask Krikbuzz','Ask','M10 4q0 9-8 9 8 0 8 9 0-9 8-9-8 0-8-9M19 2v6m-3-3h6'],
+  ['chat','Fan chat','Chat','M21 11a9 8 0 0 1-12 8l-6 2 2-5A9 8 0 1 1 21 11ZM9 11h.1m3 0h.1m3 0h.1'],
+  ['ranks','Leaderboard','Ranks','M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 7 5 7m9-7h4q0 7-5 7m-4 2v6m-4 1h8']
+];
+function Navigation({active,go}) {
+  return <nav aria-label="Match sections" className="kb-nav">{links.map(([id,label,short,path]) =>
+    <button key={id} onClick={()=>go(id)} aria-label={label} aria-current={active===id?'location':undefined}>
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path}/></svg>
+      <span>{label}</span><small>{short}</small>
+    </button>)}</nav>;
 }
 const scoreText = score => score ? score.runs + '/' + score.wickets : '—';
 const formatRate = rate => Number.isFinite(rate) ? rate.toFixed(2) : '—';
@@ -63,45 +81,6 @@ function ballPosition(ball) {
   return ball.over + '.' + (before % 6 + 1);
 }
 
-function Stadium() {
-  return <svg className="kb-stadium-art" viewBox="0 0 1320 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="kb-sky" x2="0%" y2="100%"><stop stopColor="#071020"/><stop offset=".68" stopColor="#233b56"/><stop offset="1" stopColor="#48716e"/></linearGradient>
-      <radialGradient id="kb-halo"><stop stopColor="#d7f2d5" stopOpacity=".56"/><stop offset=".38" stopColor="#91cbd0" stopOpacity=".19"/><stop offset="1" stopColor="#91cbd0" stopOpacity="0"/></radialGradient>
-      <linearGradient id="kb-field" x2="15%" y2="100%"><stop stopColor="#38675c"/><stop offset="1" stopColor="#142f32"/></linearGradient>
-      <pattern id="kb-crowd" width="22" height="14" patternUnits="userSpaceOnUse">
-        <path d="M2 9v-3m7 5V8m6-2v-3m4 10v-3" stroke="#91aeb4" strokeWidth="2" strokeLinecap="round" opacity=".65"/>
-        <circle cx="4" cy="2" r="1" fill="#efcc8c"/><circle cx="12" cy="5" r="1.25" fill="#719ca4"/><circle cx="20" cy="4" r="1" fill="#d7e5cc"/>
-      </pattern>
-    </defs>
-    <rect width="1320" height="460" fill="url(#kb-sky)"/>
-    <ellipse cx="1010" cy="110" rx="410" ry="240" fill="url(#kb-halo)"/>
-    <ellipse cx="215" cy="155" rx="320" ry="190" fill="url(#kb-halo)" opacity=".65"/>
-    <path d="M0 211Q200 153 384 214T763 185T1320 167V292H0Z" fill="#1c3146"/>
-    <path d="M0 213Q292 158 659 231T1320 179" fill="none" stroke="#89a6af" strokeWidth="2" opacity=".45"/>
-    <g stroke="#90b2bf" fill="none" opacity=".72">
-      <path d="M130 245 157 84H173l30 171M146 169h41m-48 39h55M158 88l30 120m-17-120-33 120" strokeWidth="2"/>
-      <path d="M1096 251 1132 47h19l37 203m-74-105h54m-62 42h70m-43-133 43 133m-29-133-41 133" strokeWidth="2.5"/>
-      <path d="M779 235 792 121h10l17 114m-32-55h23" strokeWidth="1.5"/>
-    </g>
-    {[{x:165,y:77,w:76},{x:1141,y:40,w:102},{x:797,y:116,w:41}].map(({x,y,w}) => <g key={x} transform={'translate('+x+' '+y+')'}>
-      <ellipse rx={w*2.3} ry={w*1.7} fill="url(#kb-halo)"/>
-      <rect x={-w/2-3} y="-13" width={w+6} height="27" rx="2" fill="#18334a" stroke="#9bbec2"/>
-      {Array.from({length: 7}, (_, col) => <g key={col} fill="#efffdc"><rect x={-w/2+col*w/7+1} y="-9" width={w/7-3} height="7" rx="1"/><rect x={-w/2+col*w/7+1} y="2" width={w/7-3} height="7" rx="1"/></g>)}
-    </g>)}
-    <path d="M0 209Q660 374 1320 196V390H0Z" fill="#152c3c"/>
-    <path d="M0 221Q660 391 1320 208V255Q660 430 0 267Z" fill="url(#kb-crowd)"/>
-    <path d="M0 268Q660 430 1320 255L1320 290Q660 445 0 305Z" fill="#294957"/>
-    <path d="M0 277Q660 434 1320 264L1320 286Q660 445 0 300Z" fill="url(#kb-crowd)"/>
-    <g fill="none" stroke="#7296a1" opacity=".58"><path d="M0 211Q660 384 1320 198" strokeWidth="3"/><path d="M0 263Q660 427 1320 251" strokeWidth="3"/><path d="M0 306Q660 457 1320 290" strokeWidth="4"/></g>
-    <g fill="#182e3b" opacity=".8">{Array.from({length:22},(_,i) => <path key={i} d={'M'+(i*64)+' '+(218+Math.sin(i/21*Math.PI)*83)+'l12 1 25 84-17-2z'}/>)}</g>
-    <ellipse cx="670" cy="448" rx="660" ry="150" fill="url(#kb-field)" stroke="#89a48b" strokeWidth="2"/>
-    <g opacity=".21" fill="#a3c095"><path d="M90 400Q650 328 1230 400l65 23Q660 352 25 425Z"/><path d="M0 447Q650 369 1320 447v13H0Z"/></g>
-    <path d="m710 359 95 0 63 66-181 0z" fill="#b0ac80" opacity=".75"/><path d="m711 365 98 0m-121 53h173" stroke="#f6f2d5" strokeWidth="2" opacity=".75"/>
-    <g stroke="#f4e7bb" strokeWidth="1.5"><path d="M750 364v-9m4 9v-9m4 9v-9m-7 65V406m5 14v-14m5 14v-14"/></g>
-    <ellipse cx="670" cy="441" rx="562" ry="105" fill="none" stroke="#d5e7c1" strokeWidth="1.2" opacity=".55"/>
-  </svg>;
-}
 function Hero({ score, balls, status }) {
   const batting = score?.battingTeam ?? 'Mumbai Waves';
   const bowling = score?.bowlingTeam ?? 'Delhi Falcons';
@@ -111,33 +90,71 @@ function Hero({ score, balls, status }) {
   const chaseDone = needed === 0;
   const completed = score && (chaseDone || remaining === 0 || score.wickets >= 10);
   const required = needed != null && remaining > 0 ? needed * 6 / remaining : null;
+  const note = !score ? 'Waiting for play' : chaseDone ? batting + ' reached the target' :
+    completed ? (needed === 1 ? 'Match tied' : needed !== null ? bowling + ' win by ' + (needed-1) + (needed===2?' run':' runs') : 'Innings complete · ' + score.runs + ' runs') :
+    needed !== null ? batting + ' need ' + needed + (needed===1?' run':' runs') + ' from ' + remaining + (remaining===1?' ball':' balls') :
+    batting + ' are setting the target';
+  const previous = balls.filter(b=>b.innings === score?.innings-1).at(-1)?.score;
   return <section className="kb-hero" aria-label="Current match score">
-    <Stadium/><div className="kb-hero-top"><div className="kb-match-kicker"><span className="kb-live-indicator"><i className={status === 'live' ? 'pulse' : ''}/>{status === 'live' ? 'LIVE MATCH' : 'MATCH CENTRE'}</span><span className="kb-separator"/>5-over match</div><span className="kb-game-tag">{score ? 'Match ' + String(gameNumber(score.innings)).padStart(2, '0') : 'Match centre'}</span></div>
-    <div className="kb-match-grid">
-      <div className="kb-batting">
-        <div className="kb-team-line"><Crest name={batting} size={58}/><div><div className="kb-team-role"><span className="kb-tiny-dot"/> BATTING</div><h1>{batting}</h1></div></div>
-        <div className="kb-main-score"><span>{scoreText(score)}</span><div className="kb-overs-label">({score?.overs ?? '0.0'} / 5)<small>OVERS</small></div></div>
-        <div className="kb-progress" role="progressbar" aria-label="Legal balls in innings" aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(30, score?.legalBalls ?? 0)}><span style={{ width: Math.min(100, (score?.legalBalls ?? 0) / 30 * 100) + '%' }}/></div>
+    <div className="arena">
+      <div className="match-info"><span className={'signal '+status}><i/>{statusText[status]}</span>
+        <span>{score ? 'Match '+gameNumber(score.innings) : 'Demo'} · 5 overs</span>
+        <b>{score ? (inningNumber(score.innings)===1?'1st':'2nd')+' innings' : 'Match centre'}</b>
       </div>
-      <div className="kb-versus" aria-hidden="true">VS</div>
-      <div className="kb-bowling"><Crest name={bowling} size={60}/><div><div className="kb-team-role">BOWLING</div><h2>{bowling}</h2><p>{score?.target != null ? 'First innings · ' + (score.target - 1) + ' runs' : score ? 'Yet to bat · Innings 1 of 2' : 'Waiting for play'}</p></div></div>
+      <div className="team batting"><Crest name={batting}/><h1><svg className="bat-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M2 15 14 3l7 7L9 22zM16 5l5-5 3 3-5 5z"/><circle cx="19" cy="19" r="3"/></svg><span className="kb-sr">Batting team </span>{batting}</h1>
+        <strong key={scoreText(score)}>{scoreText(score)}</strong><span>{score ? score.overs+' overs' : '—'}</span>
+      </div>
+      <div className="team bowling"><Crest name={bowling}/><h2>{bowling}</h2>
+        {score?.target != null ? <><strong>{previous ? scoreText(previous) : score.target-1}</strong><span>{previous ? previous.overs+' overs' : 'First innings'}</span></> :
+        <div className="yet">{score?'Yet to bat':'—'}</div>}
+      </div>
+      <div className="match-note">{note}</div>
     </div>
-    <div className="kb-hero-bottom">
-      <div className="kb-match-metrics"><div><small>CRR</small><strong>{formatRate(score?.runRate)}</strong></div><div><small>{score?.target == null ? 'BALLS LEFT' : 'TARGET'}</small><strong>{score ? (score.target == null ? remaining : score.target) : '—'}</strong></div>{required != null && !completed && <div><small>REQ. RR</small><strong>{formatRate(required)}</strong></div>}</div>
-      <div className="kb-recent"><small>LAST {recent.length || 6} DELIVERIES</small><div className="kb-chips">{recent.length ? recent.map(ball => <span key={ball.seq} className={'kb-ball-chip ' + classify(ball)} title={description(ball)} aria-label={description(ball)}>{chip(ball)}</span>) : <span className="kb-muted">Awaiting play</span>}</div></div>
+    <div className="score-strip">
+      <div className="stats">
+        <span>Run rate <b>{formatRate(score?.runRate)}</b></span>
+        <span>Balls left <b>{score ? remaining : '—'}</b></span>
+        {score?.target != null && <span>Target <b>{score.target}</b></span>}
+        {required != null && !completed && <span>Req. rate <b>{formatRate(required)}</b></span>}
+      </div>
+      <div className="recent"><span>Last {recent.length||6} balls</span>
+        {recent.length ? recent.map(ball=><span key={ball.seq} className={'ball '+classify(ball)} title={description(ball)} aria-label={description(ball)}>{chip(ball)}</span>) : 'Awaiting play'}
+      </div>
     </div>
-    {score && <div className="kb-hero-note"><span className="kb-note-icon" aria-hidden="true">↳</span>{chaseDone ? batting + ' reached the target.' : completed ? (needed === 1 ? 'Match tied.' : needed !== null ? bowling + ' win by ' + (needed - 1) + ((needed - 1) === 1 ? ' run.' : ' runs.') : 'Innings complete · ' + score.runs + ' runs scored.') : needed !== null ? batting + ' need ' + needed + ' runs from ' + remaining + ' balls' : batting + ' are setting the target · ' + remaining + ' balls remaining'}</div>}
   </section>;
 }
 
+function overTotals(balls) {
+  const totals = new Map();
+  for (const b of balls) totals.set(b.over, (totals.get(b.over) ?? 0) + b.batRuns + b.extras);
+  return totals;
+}
+
+function RunsByOver({balls}) {
+  const totals = overTotals(balls);
+  const peak = Math.max(1, ...totals.values());
+  return <figure className="run-chart">
+    <figcaption>Runs by over</figcaption>
+    <ol>{Array.from({length:5}, (_,over)=>{
+      const runs = totals.get(over);
+      return <li key={over} aria-label={'Over '+(over+1)+(runs==null?' not played':', '+runs+' runs')}>
+        <b>{runs ?? '–'}</b>
+        <div style={{height: (runs == null ? 0 : Math.max(3, runs/peak*48))+'px'}}/>
+        <span>Ov {over+1}</span>
+      </li>;
+    })}</ol>
+  </figure>;
+}
+
 function Feed({ balls, filter, onFilter }) {
+  const totals = overTotals(balls);
   const visible = [...balls].reverse().filter(ball => filter === 'all' || (filter === 'boundary' && [4, 6].includes(ball.batRuns)) || (filter === 'wicket' && ball.wicket) || (filter === 'extra' && ball.extras > 0));
   return <section className="kb-panel" aria-labelledby="feed-title">
-    <div className="kb-panel-heading"><div><h2 id="feed-title">Latest deliveries</h2></div><span className="kb-count">{visible.length} {visible.length === 1 ? 'delivery' : 'deliveries'}</span></div>
+    <h2 className="kb-sr" id="feed-title">Latest deliveries</h2>
     <div className="kb-filter-group" aria-label="Filter deliveries">{[['all', 'All balls'], ['boundary', 'Boundaries'], ['wicket', 'Wickets'], ['extra', 'Extras']].map(([value, label]) => <button type="button" key={value} onClick={() => onFilter(value)} className={filter === value ? 'active' : ''} aria-pressed={filter === value}>{label}</button>)}</div>
     <div className="kb-feed-list">{visible.length ? visible.map((ball, index) => <React.Fragment key={ball.seq}>
-      {(index === 0 || visible[index - 1].over !== ball.over) && <div className="kb-over-label"><span>OVER {ball.over + 1}</span><span className="kb-over-line"/></div>}
-      <article className="kb-delivery"><div className="kb-delivery-marker"><span>{ballPosition(ball)}</span><span className={'kb-feed-chip ' + classify(ball)}>{chip(ball)}</span></div><div className="kb-delivery-copy"><h3 className={classify(ball)}>{description(ball)}</h3><p>{ball.bowler || 'Bowler'} <span>to</span> {ball.batter || 'Batter'}</p>{(ball.commentary) && <p className="kb-delivery-commentary">{ball.commentary}</p>}</div><div className="kb-delivery-score"><strong>{scoreText(ball.score)}</strong><span>{ball.score.overs} ov</span></div></article>
+      {(index === 0 || visible[index - 1].over !== ball.over) && <div className="kb-over-label"><span>OVER {ball.over + 1}</span><span className="kb-over-line"/><span>{totals.get(ball.over)} {totals.get(ball.over)===1?"RUN":"RUNS"}</span></div>}
+      <article className="kb-delivery"><div className="kb-delivery-marker"><span>{ballPosition(ball)}</span><span className={'ball kb-feed-chip ' + classify(ball)}>{chip(ball)}</span></div><div className="kb-delivery-copy"><h3 className={classify(ball)}>{ball.bowler || 'Bowler'} <span>to</span> {ball.batter || 'Batter'}</h3><p>{description(ball)}</p>{(ball.commentary) && <p className="kb-delivery-commentary">{ball.commentary}</p>}</div><div className="kb-delivery-score"><strong>{scoreText(ball.score)}</strong><span>{ball.score.overs} ov</span></div></article>
     </React.Fragment>) : <div className="kb-empty"><span aria-hidden="true">○</span><h3>{balls.length ? 'No matching deliveries' : 'Waiting for deliveries'}</h3><p>{balls.length ? 'Choose another filter to see more action.' : 'Ball-by-ball updates will appear here.'}</p>{filter !== 'all' && <button onClick={() => onFilter('all')}>Show all balls</button>}</div>}</div>
   </section>;
 }
@@ -166,6 +183,7 @@ function Scorecard({ score, balls, history, retryHistory }) {
   return <section className="kb-panel kb-scorecard" aria-labelledby="scorecard-title">
     <div className="kb-panel-heading"><div><h2 id="scorecard-title">Innings breakdown</h2></div><span className="kb-scorecard-total">{scoreText(score)}</span></div>
     {score && <div className="kb-scorecard-team"><Crest name={score.battingTeam} size={35}/><div><strong>{score.battingTeam}</strong><span>{score.overs} overs · {formatRate(score.runRate)} RR</span></div></div>}
+    {complete && balls.length>0 && <RunsByOver balls={balls}/>}
     {!complete && <div className="kb-coverage">{history === 'loading' ? 'Loading delivery history…' : 'Player figures reflect available deliveries.'}{history === 'partial' && <button onClick={retryHistory}>Retry history</button>}</div>}
     <div className="kb-table-wrap"><table><caption>Batting</caption><thead><tr><th scope="col">Batter</th><th scope="col">R</th><th scope="col">B</th><th scope="col">4s</th><th scope="col">6s</th></tr></thead><tbody>{[...batting.values()].map(player => <tr key={player.name}><th scope="row">{player.name || 'Unknown'}{last?.batter === player.name && <span className="kb-player-dot" title="Most recent batter"/>}</th><td className="strong">{player.runs}</td><td>{player.balls}</td><td>{player.fours}</td><td>{player.sixes}</td></tr>)}</tbody></table>{!batting.size && <p className="kb-table-empty">No batting deliveries yet.</p>}</div>
     <div className="kb-extras-row"><span>Extras (recorded)</span><strong>{extras}</strong></div>
@@ -180,7 +198,7 @@ function App() {
   const [filter, setFilter] = useState('all');
   const [tab, setTab] = useState('feed');
   const [announce, setAnnounce] = useState(false);
-  const [zone, setZone] = useState('coverage');
+  const [destination, setDestination] = useState({id:'match',serial:0});
   const innings = useMemo(() => {
     const scores = new Map();
     for (const ball of balls) scores.set(ball.innings, ball.score);
@@ -191,33 +209,52 @@ function App() {
   const viewedScore = innings.find(([id]) => id === activeInnings)?.[1] ?? null;
   const viewedBalls = useMemo(() => balls.filter(ball => ball.innings === activeInnings), [balls, activeInnings]);
   const watchingLive = activeInnings === score?.innings;
+  function go(id, scroll=true) {
+    setDestination(old=>({id,scroll,serial:old.serial+1}));
+  }
+  useLayoutEffect(()=>{
+    if (!destination.scroll) return;
+    const {id}=destination;
+    const target = document.getElementById(id==='ask' || id==='chat' ? 'discuss' : id);
+    target?.focus({preventScroll:true});
+    const fits = matchMedia('(max-width:800px)').matches && target?.getBoundingClientRect().bottom + window.scrollY < window.innerHeight - 75;
+    if (id==='match' || fits) window.scrollTo({top:0});
+    else target?.scrollIntoView({block:'start'});
+  },[destination]);
   return <div className="kb-app">
-    <header className="kb-site-header"><div className="kb-header-inner"><Brand/><span className="kb-header-label"><span/> LIVE CRICKET</span><div className={'kb-network ' + status} role="status"><i/>{statusText[status]}</div><div className="kb-account"><Account/></div></div></header>
-    <main className="kb-page">
-      <div className="kb-page-heading"><div><div className="kb-breadcrumb"><span>CRICKET</span><span aria-hidden="true">/</span> LIVE COVERAGE</div><h2>Match centre<span>.</span></h2></div><div className="kb-format-badge"><span aria-hidden="true">◉</span> 5 OVERS <span className="kb-format-divider"/> DEMO SERIES</div></div>
-      {status === 'error' && !score ? <div className="kb-connection-note kb-connection-error">
-        <div role="alert"><strong>Unable to load the match.</strong> Automatic retries will continue.</div>
-        <button type="button" onClick={retryConnection}>Retry</button>
-      </div> : status !== 'live' && <div className="kb-connection-note" role="status">{status === 'offline' ? 'You are offline. Reconnecting when your connection returns.' : status === 'syncing' ? 'Checking for missed deliveries…' : score ? 'Restoring the live connection. Last received scores are displayed.' : 'Fetching the match and connecting to the live feed…'}</div>}
-      <button type="button" className="kb-announce-toggle" aria-pressed={announce} onClick={() => setAnnounce(value => !value)}>Announce live scores</button>
+    <a className="skip" href="#coverage" onClick={()=>go("match")}>Skip to match coverage</a>
+    <header className="kb-site-header"><div className="kb-header-inner"><Brand/>
+      <Navigation active={destination.id} go={go}/><Account/>
+    </div></header>
+    <main id="match" tabIndex={-1} className="kb-page">
+      <div className="kb-sr" role="status">{statusText[status]}</div>
+      {status!=='live' && <div className="kb-connection-note" role="status">
+        {status==='offline'?'Offline. Reconnecting when your connection returns.':status==='syncing'?'Checking for missed deliveries…':score?'Restoring the live connection. Showing the last received score.':status==='error'?'Unable to load the match. Retrying automatically.':'Connecting to the live feed…'}
+        {status==='error' && <button type="button" onClick={retryConnection}>Retry</button>}
+      </div>}
       <div className="kb-sr" aria-live={announce ? 'polite' : 'off'} aria-atomic="true">
         {score && score.battingTeam + ', ' + score.runs + ' runs for ' + score.wickets + ' wickets after ' + score.legalBalls + ' legal balls.'}
       </div>
       <Hero score={score} balls={balls} status={status}/>
-      <nav className="kb-mobile-zone" aria-label="Match sections">
-        <button aria-pressed={zone==='coverage'} onClick={()=>setZone('coverage')}>Live coverage</button>
-        <button aria-pressed={zone==='fans'} onClick={()=>setZone('fans')}>Predict · Ask · Chat</button>
-      </nav>
-      <div className={'kb-content-grid kb-zone-'+zone}><Community score={score} seq={seq} status={status}/><div className="kb-feed-zone"><div className="kb-section-heading"><div><h2>Match coverage</h2></div>{seq > 0 && <div className="kb-sequence"><span className={'kb-sequence-dot ' + status}/> Delivery #{seq}</div>}</div>
-      <div className="kb-innings-bar"><div className="kb-innings-tabs" aria-label="Choose innings">{innings.length ? innings.map(([id, inningScore]) => <button key={id} type="button" aria-pressed={activeInnings === id} className={activeInnings === id ? 'chosen' : ''} onClick={() => { setSelected(id === score?.innings ? null : id); setFilter('all'); }}><Crest name={inningScore.battingTeam} size={30}/><span><strong>{teams[inningScore.battingTeam]?.short ?? inningScore.battingTeam} · Innings {inningNumber(id)}</strong><small>Match {gameNumber(id)} · {scoreText(inningScore)}</small></span>{id === score?.innings && <span className="kb-tab-live">{status === 'live' && <i/>}{status === 'live' ? 'LIVE' : 'CURRENT'}</span>}</button>) : <span className="kb-tabs-placeholder">Innings will appear when the match loads.</span>}</div>{!watchingLive && <button className="kb-back-live" onClick={() => { setSelected(null); setFilter('all'); }}>Back to live <span>↗</span></button>}</div>
-      {history === 'partial' && <div className="kb-history-note">Some earlier deliveries could not be loaded. <button onClick={retryHistory}>Retry history</button></div>}
-      <div className="kb-view-tabs" aria-label="Match coverage">
-        <button type="button" className={tab === 'feed' ? 'active' : ''} aria-pressed={tab === 'feed'} onClick={() => setTab('feed')}>Ball by ball</button>
-        <button type="button" className={tab === 'scorecard' ? 'active' : ''} aria-pressed={tab === 'scorecard'} onClick={() => setTab('scorecard')}>Scorecard</button>
+      <div className="kb-content-grid" data-section={destination.id}>
+        <section id="coverage" className="kb-feed-zone" tabIndex={-1} aria-label="Match coverage">
+          <div className="kb-view-tabs">
+            {['feed','scorecard'].map(id=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={id==='feed'?'M2 12h4l3-8 5 16 3-8h5':'M4 20V10m8 10V4m8 16V7'}/></svg>
+              {id==='feed'?'Ball by ball':'Scorecard'}
+            </button>)}
+            <label className="choose"><span className="kb-sr">Choose innings</span>
+              <select value={activeInnings??''} disabled={innings.length<2} onChange={e=>{const id=Number(e.target.value);setSelected(id===score?.innings?null:id);setFilter('all');}}>
+              {innings.length ? innings.map(([id,s])=><option key={id} value={id}>{teams[s.battingTeam]?.short} · Inn {inningNumber(id)}{id===score?.innings && status==='live'?' (live)':''}</option>) : <option>Innings</option>}</select>
+            </label>
+          </div>
+          {!watchingLive && <button className="kb-back-live" onClick={()=>{setSelected(null);setFilter('all');}}>Return to current innings ↗</button>}
+          {history==='partial' && <div className="kb-history-note">Some deliveries are unavailable. <button onClick={retryHistory}>Retry history</button></div>}
+          {tab==='feed' ? <Feed balls={viewedBalls} filter={filter} onFilter={setFilter}/> : <Scorecard score={viewedScore} balls={viewedBalls} history={history} retryHistory={retryHistory}/>}
+        </section>
+        <Community score={score} seq={seq} status={status} destination={destination} onTab={id=>go(id,false)}/>
       </div>
-      {tab === 'feed' ? <Feed balls={viewedBalls} filter={filter} onFilter={setFilter}/> : <Scorecard score={viewedScore} balls={viewedBalls} history={history} retryHistory={retryHistory}/>}
-      </div></div>
-      <footer className="kb-footer"><Brand/><span>MW vs DF · 5-over cricket</span></footer>
+      <footer className="kb-footer"><span>Demo match · 5-over cricket</span><button aria-pressed={announce} onClick={()=>setAnnounce(!announce)}>Screen reader updates · {announce?'On':'Off'}</button><button onClick={()=>go('match')}>Back to top ↑</button></footer>
     </main>
   </div>;
 }

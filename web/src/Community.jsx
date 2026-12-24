@@ -53,6 +53,22 @@ async function request(url, { token, body, signal } = {}) {
   return data;
 }
 
+function Icon({ name, size = 20 }) {
+  const paths = {
+    user: <><circle cx="12" cy="8" r="3.5"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,
+    target: <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><path d="m12 12 8-8m-3 0h3v3"/></>,
+    arrow: <><path d="M4 12h15m-6-6 6 6-6 6"/></>,
+    check: <path d="m5 12 4 4L19 6"/>,
+    close: <path d="m6 6 12 12M18 6 6 18"/>,
+    spark: <><path d="M12 2.5 14.5 9.5 21.5 12 14.5 14.5 12 21.5 9.5 14.5 2.5 12 9.5 9.5 12 2.5Z"/><path d="M19 3v4m-2-2h4"/></>,
+    chat: <path d="M20 11.5a8 8 0 0 1-8 8 9 9 0 0 1-3.5-.7L4 20l1.2-4.4A8 8 0 1 1 20 11.5ZM8 11h8m-8 3h5"/>,
+    trophy: <><path d="M8 3h8v7a4 4 0 0 1-8 0V3Zm0 2H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4m-4 3v5m-4 1h8"/></>,
+    external: <path d="M7 17 17 7M7 7h10v10"/>,
+    send: <path d="m4 11 16-7-7 16-2.5-7.5L4 11Zm6.5 1.5L20 4"/>,
+  };
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[name]}</svg>;
+}
+
 export function Account() {
   const current = useSession();
   const dialog = useRef(null);
@@ -87,13 +103,13 @@ export function Account() {
     finally { setBusy(false); }
   }
   return <div className="kb-account">
-    {current ? <div className="kb-account-user"><span className="kb-account-avatar">{initials(current.user.name)}</span><span className="kb-account-name" title={current.user.name}>{current.user.name}</span><button className="kb-account-out" onClick={() => saveSession(null)}>Sign out</button></div> : <button className="kb-account-trigger" onClick={show}>◎ Sign in</button>}
+    {current ? <div className="kb-account-user"><span className="kb-account-avatar">{initials(current.user.name)}</span><span className="kb-account-name" title={current.user.name}>{current.user.name}</span><button className="kb-account-out" onClick={() => saveSession(null)}>Sign out</button></div> : <button className="kb-account-trigger" onClick={show}><Icon name="user" size={17}/> Sign in</button>}
     <dialog ref={dialog} className="kb-dialog" aria-labelledby={heading} onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => {
       setPassword('');
       if (focus.current?.isConnected) focus.current.focus();
       else document.querySelector('.kb-account button')?.focus();
     }}>
-      <div className="kb-dialog-header"><strong>krik<span>buzz.</span></strong><button type="button" aria-label="Close account dialog" disabled={busy} onClick={() => dialog.current.close()}>×</button></div>
+      <div className="kb-dialog-header"><strong>krik<span>buzz.</span></strong><button type="button" aria-label="Close account dialog" disabled={busy} onClick={() => dialog.current.close()}><Icon name="close"/></button></div>
       <div className="kb-dialog-body"><h2 id={heading}>{signup ? 'Join the match.' : 'Welcome back.'}</h2><p>Make predictions, earn points and talk cricket with other fans.</p>
         <form className="kb-auth-form" onSubmit={submit}>
           {signup && <label>Display name<input required maxLength={80} autoComplete="nickname" value={name} onChange={e => setName(e.target.value)}/></label>}
@@ -173,16 +189,16 @@ function Prediction({ resource, current, status, target, score, submitPick }) {
       setError({ key, text: failure.status === 409 ? 'This over has locked or you already entered. Picks refreshed.' : failure.message });
     } finally { setBusy(false); }
   }
-  return <section className="kb-card kb-predict" aria-label="Over predictions">
-    <div className="kb-predict-top"><span className="kb-mini-icon" aria-hidden="true">↗</span><div><span className="kb-kicker">PREDICT &amp; PLAY</span><h2>Call the next over.</h2></div><span className="kb-points-tag">+10 pts</span></div>
+  return <section id="predict" tabIndex={-1} className="kb-card kb-predict" aria-label="Over predictions">
+    <div className="kb-predict-top"><span className="kb-mini-icon"><Icon name="target" size={25}/></span><h2>Predict &amp; play</h2><span className="kb-points-tag">+10 pts</span></div>
     <div className="kb-predict-body"><div className="kb-target-line"><strong>{target ? (score && target.innings > score.innings ? 'Next innings · ' : '') + 'Over ' + (target.over + 1) : 'Next over'}</strong><span className={'kb-target-tag' + (available ? ' kb-open' : '')}>{resource.loading ? 'CHECKING' : available ? 'PICKS OPEN' : target ? 'SYNCING' : 'CLOSED'}</span></div>
-      <p>{target ? 'How many runs, including extras? Pick before the over starts.' : resource.loading ? 'Finding the next available over.' : 'New picks open when the next innings begins.'}</p>
+      <p>{target ? 'How many runs will be scored, including extras?' : resource.loading ? 'Finding the next available over.' : 'New picks open when the next innings begins.'}</p>
       <Notice resource={resource}/>
       {target && <form onSubmit={submit}>
         <fieldset className="kb-buckets" disabled={!available || busy || !!existing}><legend className="kb-sr">Choose run range</legend>
           {BUCKETS.map(bucket => <label key={bucket} className={(existing ? bucketLabel(existing.bucket) : selection) === bucket ? 'kb-bucket kb-selected' : 'kb-bucket'}><input type="radio" name="kb-run-bucket" value={bucket} checked={(existing ? bucketLabel(existing.bucket) : selection) === bucket} onChange={() => setChoice({ key, bucket })}/><strong>{bucket}</strong><small>runs</small></label>)}
         </fieldset>
-        <button className="kb-primary kb-pick-button" disabled={busy || !!existing || (current && (!available || selection === null))}>{existing ? '✓ Pick locked' : busy ? 'Locking pick…' : current ? 'Lock my pick' : 'Sign in to predict'}<span aria-hidden="true">→</span></button>
+        <button className="kb-primary kb-pick-button" disabled={busy || !!existing || (current && (!available || selection === null))}>{existing ? 'Pick locked' : busy ? 'Locking pick…' : current ? 'Lock my pick' : 'Sign in to predict'}<span><Icon name={existing ? "check" : "arrow"} size={18}/></span></button>
       </form>}
       {error?.key === key && <p className="kb-error kb-notice" role="alert">{error.text}</p>}
       <div className="kb-scoring"><span><b>10</b> Right range</span><span><b>3</b> One away</span><span><b>0</b> Other</span></div>
@@ -194,8 +210,8 @@ function Leaderboard({ resource, current }) {
   const entries = resource.data ?? [];
   const rank = entries.findIndex(entry => entry.userId === current?.user.id);
   const me = rank >= 0 ? entries[rank] : null;
-  return <section className="kb-card kb-board" aria-label="Leaderboard">
-    <header className="kb-section-head"><div><span className="kb-kicker">FAN PREDICTIONS</span><h2>Match leaderboard</h2></div><span className="kb-trophy" aria-hidden="true">♜</span></header>
+  return <section id="ranks" tabIndex={-1} className="kb-card kb-board" aria-label="Leaderboard">
+    <header className="kb-section-head"><div><span className="kb-kicker">FAN PREDICTIONS</span><h2>Match leaderboard</h2></div><span className="kb-trophy"><Icon name="trophy" size={21}/></span></header>
     <p className="kb-board-caption">Fans earn points after each completed over. Rankings reset each match.</p>
     {current && <div className="kb-my-score"><div><small>YOUR POINTS</small><strong>{me?.points ?? 0}<span> pts</span></strong></div><div><small>YOUR RANK</small><strong>{rank < 0 ? '—' : '#' + (rank + 1)}</strong></div></div>}
     <Notice resource={resource}/>
@@ -231,24 +247,24 @@ function Ask({ seq }) {
     finally { setBusy(false); }
   }
   return <div className="kb-tab-content kb-ask">
-    <div className="kb-ask-intro"><span className="kb-ask-mark" aria-hidden="true">✦</span><div><h3>Ask the match</h3><p>Get answers based on recorded match deliveries.</p></div></div>
+    <div className="kb-ask-intro"><span className="kb-ask-mark"><Icon name="spark" size={21}/></span><div><h3>Ask the match</h3><p>Get answers based on recorded match deliveries.</p></div></div>
     <h4 className="kb-kicker kb-suggestion-heading" id={suggestionsId}>Suggested questions</h4>
     <div className="kb-suggestions" role="group" aria-labelledby={suggestionsId}>
       {ASK_SUGGESTIONS.map(value => (
         <button type="button" key={value} aria-disabled={busy} onClick={() => ask(value)}>
-          {value}<span aria-hidden="true">↗</span>
+          {value}<span><Icon name="external" size={15}/></span>
         </button>
       ))}
     </div>
     <form className="kb-compose" onSubmit={e => { e.preventDefault(); ask(question); }}>
       <label className="kb-sr" htmlFor={inputId}>Ask a question</label>
       <input id={inputId} placeholder="Ask about this match…" value={question} maxLength={240} onChange={e => setQuestion(e.target.value)}/>
-      <button className="kb-send" aria-label="Ask question" aria-disabled={busy} disabled={!busy && !question.trim()}>↑</button>
+      <button className="kb-send" aria-label="Ask question" aria-disabled={busy} disabled={!busy && !question.trim()}><Icon name="send" size={19}/></button>
     </form>
     <div className="kb-sr" role="status">{busy ? 'Checking match data…' : answer ? 'Match answer. ' + answer.answer : ''}</div>
     {busy && <p className="kb-notice" aria-hidden="true">Checking match data…</p>}
     {answer && <article className="kb-answer">
-      <div className="kb-kicker">✦ MATCH ANSWER</div>
+      <div className="kb-kicker kb-answer-heading"><Icon name="spark" size={15}/> MATCH ANSWER</div>
       <p>{answer.answer}</p>
       <div className="kb-evidence">Through delivery #{answer.seq}{seq > answer.seq && ' · Earlier snapshot'}</div>
       {answer.evidence?.length > 0 && <details>
@@ -298,14 +314,19 @@ function Chat({ resource, current, active }) {
     <div className="kb-chat-list" ref={list} role="log" aria-label="Match messages" aria-live="polite"><Notice resource={resource}/>
       {messages.length ? messages.map(message => <article className="kb-message" key={message.id}><span className="kb-avatar" aria-hidden="true">{initials(message.name)}</span><div><div className="kb-message-meta"><strong>{message.name}</strong><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time></div><p>{message.text}</p></div></article>) : !resource.loading && !resource.error && <p className="kb-notice">Start the conversation. What do you think of the match?</p>}
     </div>
-    <form className="kb-compose" onSubmit={send}><label htmlFor="kb-chat-input" className="kb-sr">Chat message</label><input id="kb-chat-input" placeholder="Share your thoughts…" maxLength={500} value={draft} onChange={e => { draftRevision.current++; setDraft(e.target.value); }}/><button className="kb-send" aria-label={current ? 'Send message' : 'Sign in to chat'} disabled={busy || (current && !draft.trim())}>↑</button></form>
+    <form className="kb-compose" onSubmit={send}><label htmlFor="kb-chat-input" className="kb-sr">Chat message</label><input id="kb-chat-input" placeholder="Share your thoughts…" maxLength={500} value={draft} onChange={e => { draftRevision.current++; setDraft(e.target.value); }}/><button className="kb-send" aria-label={current ? 'Send message' : 'Sign in to chat'} disabled={busy || (current && !draft.trim())}><Icon name="send" size={19}/></button></form>
     {!current && <p className="kb-chat-login"><button className="kb-link" onClick={login}>Sign in</button> to join the conversation.</p>}
     {error && <p className="kb-error kb-notice" role="alert">{error}</p>}
   </div>;
 }
-export function Community({ score, seq, status }) {
+export function Community({ score, seq, status, destination, onTab }) {
   const current = useSession();
   const [tab, setTab] = useState('ask');
+  useEffect(() => {
+    if (destination?.id === 'ask' || destination?.id === 'chat') {
+      setTab(destination.id);
+    }
+  }, [destination?.id, destination?.serial]);
   const askTab = useRef(null);
   const chatTab = useRef(null);
   const id = useId();
@@ -343,25 +364,25 @@ export function Community({ score, seq, status }) {
   }
   const changeTab = (next, focus = false) => {
     setTab(next);
+    onTab(next);
     if (focus) (next === 'ask' ? askTab : chatTab).current?.focus();
   };
   return <aside className="kb-community" aria-label="Match community">
-    <div className="kb-community-heading"><div><span className="kb-kicker">THE FAN ZONE</span><h2>Match community<span>.</span></h2></div><span className="kb-community-symbol" aria-hidden="true">✳</span></div>
     <Prediction resource={{ ...prediction, data }} current={current} status={status} target={target} score={score} submitPick={submitPick}/>
-    <Leaderboard resource={leaderboard} current={current}/>
-    <section className="kb-card kb-conversation" aria-label="Match questions and chat">
+    <section id="discuss" tabIndex={-1} className="kb-card kb-conversation" aria-label="Match questions and chat">
       <div className="kb-tabs" role="tablist" aria-label="Community conversation" onKeyDown={e => {
         if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
           e.preventDefault();
           changeTab(e.key === 'Home' ? 'ask' : e.key === 'End' ? 'chat' : tab === 'ask' ? 'chat' : 'ask', true);
         }
       }}>
-        <button ref={askTab} id={id + '-ask-tab'} role="tab" aria-controls={id + '-ask-panel'} aria-selected={tab === 'ask'} tabIndex={tab === 'ask' ? 0 : -1} onClick={() => changeTab('ask')}><span aria-hidden="true">✦</span> Ask Krikbuzz</button>
-        <button ref={chatTab} id={id + '-chat-tab'} role="tab" aria-controls={id + '-chat-panel'} aria-selected={tab === 'chat'} tabIndex={tab === 'chat' ? 0 : -1} onClick={() => changeTab('chat')}><span aria-hidden="true">▤</span> Fan chat</button>
+        <button ref={askTab} id={id + '-ask-tab'} role="tab" aria-controls={id + '-ask-panel'} aria-selected={tab === 'ask'} tabIndex={tab === 'ask' ? 0 : -1} onClick={() => changeTab('ask')}><Icon name="spark" size={18}/> Ask Krikbuzz</button>
+        <button ref={chatTab} id={id + '-chat-tab'} role="tab" aria-controls={id + '-chat-panel'} aria-selected={tab === 'chat'} tabIndex={tab === 'chat' ? 0 : -1} onClick={() => changeTab('chat')}><Icon name="chat" size={18}/> Fan chat</button>
       </div>
       <div role="tabpanel" id={id + '-ask-panel'} aria-labelledby={id + '-ask-tab'} hidden={tab !== 'ask'}><Ask seq={seq}/></div>
       <div role="tabpanel" id={id + '-chat-panel'} aria-labelledby={id + '-chat-tab'} hidden={tab !== 'chat'}><Chat resource={chat} current={current} active={tab === 'chat'}/></div>
     </section>
+    <Leaderboard resource={leaderboard} current={current}/>
   </aside>;
 }
 

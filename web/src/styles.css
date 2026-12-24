@@ -309,3 +309,8 @@ button { font: inherit; cursor: pointer; }
   .kb-mobile-zone button[aria-pressed=true]{background:#102637;color:#d2ff77;box-shadow:0 2px 4px #122c3815}
   .kb-zone-coverage > .kb-community,.kb-zone-fans > .kb-feed-zone{display:none}
 }
+
+/* Screen-reader users can opt into frequent score updates. Reveal the control on keyboard focus. */
+.kb-announce-toggle { position: absolute; z-index: 3; background: white; color: #17392f; border-radius: 8px; padding: 12px; }
+.kb-announce-toggle:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; white-space: nowrap; }
+.kb-announce-toggle[aria-pressed="true"]::before { content: "✓ "; }

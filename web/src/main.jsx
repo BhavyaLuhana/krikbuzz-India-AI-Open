@@ -179,6 +179,7 @@ function App() {
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
   const [tab, setTab] = useState('feed');
+  const [announce, setAnnounce] = useState(false);
   const [zone, setZone] = useState('coverage');
   const innings = useMemo(() => {
     const scores = new Map();
@@ -195,6 +196,10 @@ function App() {
     <main className="kb-page">
       <div className="kb-page-heading"><div><div className="kb-breadcrumb"><span>CRICKET</span><span aria-hidden="true">/</span> LIVE COVERAGE</div><h2>Match centre<span>.</span></h2></div><div className="kb-format-badge"><span aria-hidden="true">◉</span> 5 OVERS <span className="kb-format-divider"/> DEMO SERIES</div></div>
       {status !== 'live' && <div className="kb-connection-note" role="status">{status === 'offline' ? 'You are offline. Reconnecting when your connection returns.' : status === 'syncing' ? 'Checking for missed deliveries…' : score ? 'Restoring the live connection. Last received scores are displayed.' : 'Fetching the match and connecting to the live feed…'}</div>}
+      <button type="button" className="kb-announce-toggle" aria-pressed={announce} onClick={() => setAnnounce(value => !value)}>Announce live scores</button>
+      <div className="kb-sr" aria-live={announce ? 'polite' : 'off'} aria-atomic="true">
+        {score && score.battingTeam + ', ' + score.runs + ' runs for ' + score.wickets + ' wickets after ' + score.legalBalls + ' legal balls.'}
+      </div>
       <Hero score={score} balls={balls} status={status}/>
       <nav className="kb-mobile-zone" aria-label="Match sections">
         <button aria-pressed={zone==='coverage'} onClick={()=>setZone('coverage')}>Live coverage</button>

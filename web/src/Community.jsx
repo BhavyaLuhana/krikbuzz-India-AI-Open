@@ -176,7 +176,7 @@ function Prediction({ resource, current, status, target, score, submitPick }) {
   return <section className="kb-card kb-predict" aria-label="Over predictions">
     <div className="kb-predict-top"><span className="kb-mini-icon" aria-hidden="true">↗</span><div><span className="kb-kicker">PREDICT &amp; PLAY</span><h2>Call the next over.</h2></div><span className="kb-points-tag">+10 pts</span></div>
     <div className="kb-predict-body"><div className="kb-target-line"><strong>{target ? (score && target.innings > score.innings ? 'Next innings · ' : '') + 'Over ' + (target.over + 1) : 'Next over'}</strong><span className={'kb-target-tag' + (available ? ' kb-open' : '')}>{resource.loading ? 'CHECKING' : available ? 'PICKS OPEN' : target ? 'SYNCING' : 'CLOSED'}</span></div>
-      <p>{target ? 'How many runs will be scored, including extras?' : resource.loading ? 'Finding the next available over.' : 'New picks open when the next innings begins.'}</p>
+      <p>{target ? 'How many runs, including extras? Pick before the over starts.' : resource.loading ? 'Finding the next available over.' : 'New picks open when the next innings begins.'}</p>
       <Notice resource={resource}/>
       {target && <form onSubmit={submit}>
         <fieldset className="kb-buckets" disabled={!available || busy || !!existing}><legend className="kb-sr">Choose run range</legend>
@@ -185,7 +185,7 @@ function Prediction({ resource, current, status, target, score, submitPick }) {
         <button className="kb-primary kb-pick-button" disabled={busy || !!existing || (current && (!available || selection === null))}>{existing ? '✓ Pick locked' : busy ? 'Locking pick…' : current ? 'Lock my pick' : 'Sign in to predict'}<span aria-hidden="true">→</span></button>
       </form>}
       {error?.key === key && <p className="kb-error kb-notice" role="alert">{error.text}</p>}
-      <div className="kb-scoring"><span><b>10</b> Exact pick</span><span><b>3</b> Adjacent</span><span><b>0</b> Other</span></div>
+      <div className="kb-scoring"><span><b>10</b> Right range</span><span><b>3</b> One away</span><span><b>0</b> Other</span></div>
       {recent.length > 0 && <div className="kb-pick-history"><h3>Your recent picks</h3>{recent.map(record => <div key={targetKey(record)}><span>Inn {((record.innings - 1) % 2) + 1} · Over {record.over + 1} · {bucketLabel(record.bucket)}</span><strong>{record.voided ? 'Voided' : record.points == null ? 'Pending' : '+' + record.points + ' pts'}</strong></div>)}</div>}
     </div>
   </section>;
@@ -195,7 +195,8 @@ function Leaderboard({ resource, current }) {
   const rank = entries.findIndex(entry => entry.userId === current?.user.id);
   const me = rank >= 0 ? entries[rank] : null;
   return <section className="kb-card kb-board" aria-label="Leaderboard">
-    <header className="kb-section-head"><div><span className="kb-kicker">MATCH STANDINGS</span><h2>Leaderboard</h2></div><span className="kb-trophy" aria-hidden="true">♜</span></header>
+    <header className="kb-section-head"><div><span className="kb-kicker">FAN PREDICTIONS</span><h2>Match leaderboard</h2></div><span className="kb-trophy" aria-hidden="true">♜</span></header>
+    <p className="kb-board-caption">Fans earn points after each completed over. Rankings reset each match.</p>
     {current && <div className="kb-my-score"><div><small>YOUR POINTS</small><strong>{me?.points ?? 0}<span> pts</span></strong></div><div><small>YOUR RANK</small><strong>{rank < 0 ? '—' : '#' + (rank + 1)}</strong></div></div>}
     <Notice resource={resource}/>
     {entries.length ? <ol className="kb-ranking" aria-label="Ranked fans">{entries.map((entry, index) => <li key={entry.userId} className={entry.userId === current?.user.id ? 'kb-rank-me' : ''}>
@@ -204,7 +205,20 @@ function Leaderboard({ resource, current }) {
   </section>;
 }
 
+const ASK_SUGGESTIONS = [
+  'Who is currently batting?',
+  'Who is on strike?',
+  'How many runs has each batter scored?',
+  'Who is bowling this over?',
+  'What were the last six deliveries?',
+  'Who has hit the most sixes?',
+  'Who is the top scorer?',
+  'What is the current score?',
+];
+
 function Ask({ seq }) {
+  const inputId = useId();
+  const suggestionsId = useId();
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -216,13 +230,33 @@ function Ask({ seq }) {
     catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
-  return <div className="kb-tab-content"><div className="kb-ask-intro"><span className="kb-ask-mark" aria-hidden="true">✦</span><div><h3>Ask the match</h3><p>Get answers based on recorded match deliveries.</p></div></div>
-    <div className="kb-suggestions">{['Who is the top scorer?', 'What is the current score?'].map(value => <button key={value} disabled={busy} onClick={() => ask(value)}>{value}<span aria-hidden="true">↗</span></button>)}</div>
-    <form className="kb-compose" onSubmit={e => { e.preventDefault(); ask(question); }}><label className="kb-sr" htmlFor="kb-ask-input">Ask a question</label><input id="kb-ask-input" placeholder="Ask about this match…" value={question} maxLength={240} onChange={e => setQuestion(e.target.value)}/><button className="kb-send" aria-label="Ask question" disabled={busy || !question.trim()}>↑</button></form>
-    {busy && <p className="kb-notice" role="status">Checking match data…</p>}{error && <p className="kb-error kb-notice" role="alert">{error}</p>}
-    {answer && <article className="kb-answer" aria-live="polite"><div className="kb-kicker">✦ MATCH ANSWER</div><p>{answer.answer}</p><div className="kb-evidence">Through delivery #{answer.seq}{seq > answer.seq && ' · Earlier snapshot'}</div>
-      {answer.evidence?.length > 0 && <details><summary>{answer.evidence.length} supporting {answer.evidence.length === 1 ? 'delivery' : 'deliveries'}</summary><div>{answer.evidence.map(number => '#' + number).join(' · ')}</div></details>}
+  return <div className="kb-tab-content kb-ask">
+    <div className="kb-ask-intro"><span className="kb-ask-mark" aria-hidden="true">✦</span><div><h3>Ask the match</h3><p>Get answers based on recorded match deliveries.</p></div></div>
+    <h4 className="kb-kicker kb-suggestion-heading" id={suggestionsId}>Suggested questions</h4>
+    <div className="kb-suggestions" role="group" aria-labelledby={suggestionsId}>
+      {ASK_SUGGESTIONS.map(value => (
+        <button type="button" key={value} aria-disabled={busy} onClick={() => ask(value)}>
+          {value}<span aria-hidden="true">↗</span>
+        </button>
+      ))}
+    </div>
+    <form className="kb-compose" onSubmit={e => { e.preventDefault(); ask(question); }}>
+      <label className="kb-sr" htmlFor={inputId}>Ask a question</label>
+      <input id={inputId} placeholder="Ask about this match…" value={question} maxLength={240} onChange={e => setQuestion(e.target.value)}/>
+      <button className="kb-send" aria-label="Ask question" aria-disabled={busy} disabled={!busy && !question.trim()}>↑</button>
+    </form>
+    <div className="kb-sr" role="status">{busy ? 'Checking match data…' : answer ? 'Match answer. ' + answer.answer : ''}</div>
+    {busy && <p className="kb-notice" aria-hidden="true">Checking match data…</p>}
+    {answer && <article className="kb-answer">
+      <div className="kb-kicker">✦ MATCH ANSWER</div>
+      <p>{answer.answer}</p>
+      <div className="kb-evidence">Through delivery #{answer.seq}{seq > answer.seq && ' · Earlier snapshot'}</div>
+      {answer.evidence?.length > 0 && <details>
+        <summary>{answer.evidence.length} supporting {answer.evidence.length === 1 ? 'delivery' : 'deliveries'}</summary>
+        <div className="kb-deliveries">{answer.evidence.map(number => <span key={number}>#{number}</span>)}</div>
+      </details>}
     </article>}
+    {error && <p className="kb-error kb-notice" role="alert">{error}</p>}
   </div>;
 }
 function mergeMessages(before, incoming) {

@@ -51,3 +51,7 @@ Sol implemented the transaction, snapshot, routes and React scoreboard. Luna dra
 - Sol expanded question discovery and keyboard access to evidence. The fan leaderboard explains its reset so fans can distinguish prediction points from the cricket score.
 - Luna drafted endpoint tests. Review corrected the mock player positions to use numeric roster indices and added checks against the next simulated ball, including a separate wicket fixture at an over boundary.
 - Both public runs met ordering requirements but exceeded the latency limit. The original assertion prevented replay testing after a latency failure. Keep the threshold unchanged and assert it after replay. Log server delays of at least 500 ms up to socket enqueue, including sequence and client count. The measurement ends before network delivery.
+
+## Performance follow-up
+
+Astra implemented direct post-commit broadcasts with gap recovery. Sol added shared match reads and endpoint wiring. Luna added WebSocket race tests. Cache tests check concurrent reads, invalidation during a query and recovery after failure. The initial fixture omitted the over number needed to detect settlement. Correcting the fixture preserved the real scoring rule. Keep one instance until there is evidence that server capacity limits delivery. The earlier public latency failures remain open.

@@ -137,3 +137,7 @@ Both runs matched REST across 50 clients and 100 consecutive deliveries each. Bo
 | 1804–1903 | 97 ms | 312 ms | 562 ms | 4533 ms | ±66 ms |
 
 The second run flagged 41 of 5,000 arrivals across 26 clients and 35 sequences including clock uncertainty. The longest recorded delivery interval was 2733 ms. Ten clients recovered 1905–1907 and continued with 1908 in order. After deployment, rerun the same test from an independent network and compare late sequences with Render logs for slow broadcasts. The cause is still open.
+
+## Single-instance performance check
+
+All 29 tests passed. An accelerated localhost run with PGlite, forced deliveries every 180 ms and no commentary worker delivered 100 balls to each of 50 sockets. All 5,000 matched REST in order. Median 2.5 ms, p95 4.5 ms, p99 5.5 ms and maximum 8.5 ms with clock uncertainty ±0.5 ms. Ten clients replayed 102–104 and received 105 live. The optimized build still needs a public run under normal conditions.

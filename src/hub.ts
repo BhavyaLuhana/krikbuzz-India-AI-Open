@@ -1,3 +1,4 @@
+import { recordBroadcast } from './timing.js';
 import { affectsLeaderboard, leaderboard } from './predictions.js';
 import type { Server } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -78,7 +79,7 @@ class Fan {
   }
 }
 
-export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void, reads?: MatchReads) {
+export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void, reads?: MatchReads, publisher: Pool = pool) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
   wss.on('connection', (socket, req) => {
@@ -108,9 +109,11 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
   let stopped = false;
   let boardVersion = 0;
   function publishOrdered(ball: Ball) {
+    const start = performance.now();
     reads?.invalidateBall(ball);
     const frame = encode(ball);
     for (const fan of fans) fan.publish(frame);
+    recordBroadcast(ball, start, fans.size);
     // Compare server-side queueing with the end-to-end load report.
     const lagMs = Date.now() - ball.recordedAt;
     if (fans.size && lagMs >= 500) {
@@ -143,7 +146,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
     try {
       while (requested && !stopped) {
         requested = false;
-        const batch = await readPage(pool, published, 2147483647);
+        const batch = await readPage(publisher, published, 2147483647);
         for (const ball of batch) {
           // A direct commit may have overtaken this in-flight SELECT.
           if (ball.seq <= published) continue;

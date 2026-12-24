@@ -1,3 +1,4 @@
+import { markCommit } from './timing.js';
 import { settle } from './predictions.js';
 import type { Pool } from 'pg';
 
@@ -129,7 +130,9 @@ interface MatchRow {
 }
 
 export async function advance(pool: Pool, force = false): Promise<Ball | null> {
+  const started = performance.now();
   const client = await pool.connect();
+  const acquired = performance.now();
   try {
     await client.query('BEGIN');
     const result = await client.query<MatchRow>(`
@@ -164,10 +167,10 @@ export async function advance(pool: Pool, force = false): Promise<Ball | null> {
     if (!newInnings && match.seq > 0) {
       const last = await client.query<{ extra_type: Ball['extraType'] }>(`
         SELECT payload->>'extraType' AS extra_type FROM balls
-        WHERE match_id = 'demo' AND seq <= $1 AND payload->>'innings' = $2
+        WHERE match_id = 'demo' AND seq <= $1 AND (payload->>'innings')::int = $2
           AND payload->>'extraType' IS DISTINCT FROM 'wide'
         ORDER BY seq DESC LIMIT 1
-      `, [match.seq, String(score.innings)]);
+      `, [match.seq, score.innings]);
       freeHit = last.rows[0]?.extra_type === 'no-ball';
     }
 
@@ -203,6 +206,7 @@ export async function advance(pool: Pool, force = false): Promise<Ball | null> {
       WHERE id = 'demo'
     `, [seq, updated, striker, nonStriker]);
     await client.query('COMMIT');
+    markCommit(ball, started, acquired);
     return ball;
   } catch (error) {
     await client.query('ROLLBACK');

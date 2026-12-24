@@ -3,12 +3,21 @@ import { predictions } from './predictions.js';
 import { chat } from './chat.js';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { relative, sep } from 'node:path';
+import compression from 'compression';
 import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { authRouter, requireAuth, requireAdmin } from './auth.js';
 import type { MatchReads } from './reads.js';
 import { snapshot, advance, type Ball } from './engine.js';
 import { readPage, head, parseSince } from './history.js';
+
+const staticRoot = fileURLToPath(new URL('../web/dist/', import.meta.url));
+const compressPublic = compression({
+  threshold: 1024,
+  filter: (req, res) => res.statusCode === 200 &&
+    !res.hasHeader('Set-Cookie') && compression.filter(req, res),
+});
 
 const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   if (res.headersSent) {
@@ -36,9 +45,14 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json({ error: message });
 };
 
-export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => void = () => {}, publish: (frame:object)=>void = () => {}, reads?: MatchReads): express.Express {
+export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => void = () => {}, publish: (frame:object)=>void = () => {}, reads?: MatchReads, writer: Pool = pool): express.Express {
   const app = express();
   app.disable('x-powered-by');
+
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
@@ -53,11 +67,11 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
 
   app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish), ask(pool));
 
-  app.get('/api/matches', async (_req, res) => {
+  app.get('/api/matches', compressPublic, async (_req, res) => {
     res.json(await (reads ? reads.snapshot() : snapshot(pool)));
   });
 
-  app.get('/api/matches/:id/balls', async (req, res) => {
+  app.get('/api/matches/:id/balls', compressPublic, async (req, res) => {
     if (req.params.id !== 'demo') {
       res.status(404).json({ error: 'Not found' });
       return;
@@ -106,7 +120,7 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
         res.status(404).json({ error: 'Not found' });
         return;
       }
-      const ball = await advance(pool, true);
+      const ball = await advance(writer, true);
       if (!ball) throw new Error('Forced simulation returned no ball');
       wake(ball);
       res.status(200).json(ball);
@@ -116,7 +130,16 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
-  app.use(express.static(fileURLToPath(new URL('../web/dist/', import.meta.url))));
+  app.use(compressPublic, express.static(staticRoot, {
+    setHeaders(res, filePath) {
+      const assetPath = relative(staticRoot, filePath).split(sep).join('/');
+      if (/^assets\/(?:[^/]+\/)*[^/]+-[A-Za-z0-9_-]{8}\.[^/]+$/.test(assetPath)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      } else {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    },
+  }));
   app.use((_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });

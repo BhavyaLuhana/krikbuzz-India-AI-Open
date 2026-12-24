@@ -22,16 +22,22 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
 
-const pool = new pg.Pool({ connectionString: databaseUrl });
-pool.on('error', (error) => {
-  console.error('Unexpected database pool error:', error);
-});
-
-const initialHead = await head(pool);
+// Retain the previous ten-connection ceiling while reserving two slots
+// for the match writer and ordered publisher, and one for commentary.
+function makePool(name:string, max:number) {
+  const db = new pg.Pool({connectionString:databaseUrl, max, application_name:'krikbuzz-'+name,
+    connectionTimeoutMillis:5000});
+  db.on('error', error => console.error('Database pool error', name, error.name));
+  return db;
+}
+const pool = makePool('api',7);
+const realtime = makePool('live',2);
+const background = makePool('commentary',1);
+const initialHead = await head(realtime);
 const reads = new MatchReads(pool);
-const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads));
-const worker = startCommentary(pool, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
-const hub = attachHub(server, pool, initialHead, () => worker.wake(), reads);
+const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads, realtime));
+const worker = startCommentary(background, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
+const hub = attachHub(server, pool, initialHead, () => worker.wake(), reads, realtime);
 worker.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
@@ -39,7 +45,7 @@ let shuttingDown = false;
 async function tick() {
   let wait = 150;
   try {
-    const ball = await advance(pool);
+    const ball = await advance(realtime);
     if (ball) {
       hub.committed(ball);
       wait = 2490;
@@ -78,7 +84,7 @@ async function shutdown(): Promise<void> {
     process.exitCode = 1;
   } finally {
     try {
-      await pool.end();
+      await Promise.all([pool.end(), realtime.end(), background.end()]);
     } catch (error) {
       console.error('Failed to close database pool:', error);
       process.exitCode = 1;

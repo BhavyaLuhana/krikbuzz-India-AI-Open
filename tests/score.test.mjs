@@ -54,3 +54,15 @@ test('overs roll over after six legal balls', () => {
   assert.equal(score.overs, '1.0');
   assert.equal(score.runs, 7);
 });
+
+test('all simulator draws respect free hits and extras', async () => {
+  const {deliveryForRoll} = await import('../dist/engine.js');
+  const outcomes = new Set();
+  for (let draw=0;draw<1000;draw++) {
+    const normal = deliveryForRoll(draw,false);
+    outcomes.add(normal.wicket?'wicket':normal.extraType ?? normal.batRuns);
+    assert.equal(deliveryForRoll(draw,true).wicket,false);
+    if (normal.extraType) assert.equal(normal.wicket,false);
+  }
+  for (const outcome of ['wicket','wide','no-ball','bye','leg-bye',0,1,2,3,4,6]) assert.ok(outcomes.has(outcome));
+});

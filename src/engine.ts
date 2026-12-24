@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { markCommit } from './timing.js';
 import { settle } from './predictions.js';
 import type { Pool } from 'pg';
@@ -97,11 +98,8 @@ function startNextInnings(previous: Score): Score {
   };
 }
 
-// Hash the sequence to get a reproducible delivery across restarts and rollbacks.
-function deliveryFor(seq: number, freeHit: boolean): Delivery {
-  let hash = Math.imul(seq, 0x9e3779b1);
-  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
-  const roll = ((hash ^ (hash >>> 13)) >>> 0) % 1000;
+// Draw privately at write time. Reconnects and restarts read committed balls.
+export function deliveryForRoll(roll: number, freeHit: boolean): Delivery {
   if (roll < 35) {
     return { batRuns: 0, extras: roll < 3 ? 2 : 1, extraType: 'wide', wicket: false };
   }
@@ -175,7 +173,7 @@ export async function advance(pool: Pool, force = false): Promise<Ball | null> {
     }
 
     const seq = match.seq + 1;
-    const delivery = deliveryFor(seq, freeHit);
+    const delivery = deliveryForRoll(randomInt(1000), freeHit);
     const legal = isLegal(delivery);
     const over = Math.floor(score.legalBalls / 6);
     const { batter, bowler } = crease(score, striker, nonStriker)!;

@@ -51,9 +51,9 @@ export async function settle(client: PoolClient, ball: Ball): Promise<void> {
 
   if (completed) {
     const pending = await client.query<{ bucket: Bucket }>(
-      `SELECT DISTINCT bucket FROM predictions
+      `SELECT bucket FROM predictions
        WHERE match_id = $1 AND innings = $2 AND "over" = $3
-         AND points IS NULL AND NOT voided`,
+         AND points IS NULL AND NOT voided LIMIT 1`,
       [ball.matchId, ball.innings, ball.over],
     );
 
@@ -66,14 +66,14 @@ export async function settle(client: PoolClient, ball: Ball): Promise<void> {
         [ball.matchId, ball.seq, String(ball.innings), String(ball.over)],
       );
 
-      for (const { bucket } of pending.rows) {
-        await client.query(
-          `UPDATE predictions SET points = $5
-           WHERE match_id = $1 AND innings = $2 AND "over" = $3 AND bucket = $4
-             AND points IS NULL AND NOT voided`,
-          [ball.matchId, ball.innings, ball.over, bucket, pointsFor(bucket, total.runs)],
-        );
-      }
+      // One update for all buckets, using the same scoring rule as the UI tests.
+      await client.query(
+        `UPDATE predictions SET points = CASE bucket
+           WHEN '0-5' THEN $4::int WHEN '6-10' THEN $5::int ELSE $6::int END
+         WHERE match_id = $1 AND innings = $2 AND "over" = $3
+           AND points IS NULL AND NOT voided`,
+        [ball.matchId, ball.innings, ball.over, ...buckets.map(bucket => pointsFor(bucket,total.runs))],
+      );
     }
   }
 

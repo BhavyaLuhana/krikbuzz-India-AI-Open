@@ -199,3 +199,9 @@ Run the same 50-client command after deploying both the server and script change
 - Check clockStable before interpreting results. An inconsistent final clock calibration fails the run. Missing diagnostic data never changes the arrival threshold.
 
 In the previous Render run, 52 out of 5,000 arrivals exceeded the safe limit across sequences 6463, 6529 and 6531. Replay passed. The cause remains open. The new local PGlite run with an 800 ms mock provider and 180 ms simulation matched all 100 broadcast records and 5,000 arrivals, maximum 16.93 ms, with no gaps or duplicates. All ten reconnects passed. This build still needs a Render test.
+
+## Resilience check
+
+Run `npm run test:resilience -- http://localhost:3000 20` against a running server. It connects 50 clients, interrupts 10, and checks that they recover missed balls using `since` while simulation continues. Recovery is reported separately from the strict `test:load` criteria above. Reconnects use equal jitter from half to the full exponential delay, capped at 30 seconds. The server drops silent connections after two unanswered pings spaced 20 seconds apart. Search Render logs for WebSocket closed and the probe ID from the test. Code 1006 means no close frame was received. It cannot identify the cause by itself.
+
+Both load commands allow up to 90 seconds for the initial GET /api/health to return a JSON status of "ok". Startup time is reported separately and excluded from the test clock. Later HTTP requests have a 10-second limit including body reads and are never retried. Timeout messages identify the endpoint, elapsed time and request limit. The strict live delivery limit remains below one second.

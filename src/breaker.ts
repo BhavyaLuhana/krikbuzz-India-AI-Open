@@ -9,8 +9,10 @@ export class CircuitBreaker {
   constructor(private readonly limit:number, private readonly cooldownMs:number,
     private readonly maxConcurrent:number) {}
 
-  async run(task:()=>Promise<string|null>):Promise<string|null> {
+  async run(task:()=>Promise<string|null>, admit:()=>boolean = () => true):Promise<string|null> {
     if (this.probing || Date.now() < this.retryAt || this.active >= this.maxConcurrent) return null;
+    // Skipping a request for quota reasons is not a provider failure.
+    if (!admit()) return null;
     const probe = this.retryAt !== 0;
     const generation = this.generation;
     this.probing = probe;

@@ -8,6 +8,8 @@ const ball = {seq:10, batter:'A',bowler:'B',batRuns:4,extras:0,extraType:null,wi
 const rendered = b => phrases(b).openers[0]+phrases(b).outcomes[0];
 const response = text => Response.json({candidates:[{content:{parts:[{text}]}}]});
 test('Gemini adapter validates verdicts and rejects invented commentary', async t => {
+  let now = 1_800_000_000_000;
+  t.mock.method(Date,'now',()=>now);
   process.env.GEMINI_API_KEY = 'mock';
   let output = 'ALLOW';
   t.mock.method(globalThis,'fetch',async () => response(output));
@@ -20,19 +22,26 @@ test('Gemini adapter validates verdicts and rejects invented commentary', async 
   const fallback = await createCommentator()(ball);
   assert.equal(fallback.source,'template');
   assert(!fallback.text.includes('999'));
+  now+=31_000;
   output = rendered(ball);
   const describe = createCommentator();
   assert.deepEqual(await describe(ball),{source:'gemini',text:output});
   const another = {...ball,seq:11,batter:'Someone else'};
+  const cached = await describe(another);
+  assert.equal(cached.source,'gemini-cache');
+  assert.ok(cached.text.includes(another.batter));
+  now+=31_000;
   const stale = await describe(another);
   assert.equal(stale.source,'template');
   assert.match(stale.text,/Someone else/);
+  now+=31_000;
   output = rendered(another);
   assert.deepEqual(await describe(another),{source:'gemini',text:output});
 });
 
 test('commentary worker stores before publishing and never emits a ball frame', async t => {
   process.env.GEMINI_API_KEY = 'mock';
+  t.mock.method(Date,'now',()=>1_800_001_000_000);
   let resolve;
   const delayed = new Promise(done => {resolve = done});
   t.mock.method(globalThis,'fetch',() => delayed);
@@ -56,7 +65,9 @@ test('commentary worker stores before publishing and never emits a ball frame', 
   assert.deepEqual(events,[{stored:true,frame:{type:'commentary',seq:10,text:rendered(ball),source:'gemini'}}]);
 });
 
-test('each watched delivery receives a fresh composition and rejects fabricated scores',async t=>{
+test('eligible deliveries receive fresh compositions and reject fabricated scores',async t=>{
+  let now=1_800_002_000_000;
+  t.mock.method(Date,'now',()=>now);
   process.env.GEMINI_API_KEY='mock';
   const describe=createCommentator();
   let calls=0;
@@ -67,6 +78,7 @@ test('each watched delivery receives a fresh composition and rejects fabricated 
     return response(calls===3 ? composed+' Record partnership of 999!' : composed);
   });
   for (const seq of [1,2,3]) {
+    now+=31_000;
     const result=await describe({...ball,seq,legal:true,over:0,
       score:{battingTeam:'Waves',runs:seq*4,wickets:0,legalBalls:seq,target:null}});
     assert.equal(result.source,seq===3?'template':'gemini');

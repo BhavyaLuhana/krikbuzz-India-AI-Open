@@ -49,3 +49,38 @@ test('commits overlap registration, replay and a missed wake-up', {timeout: 6000
   await done;
   assert.deepEqual(received, [81, 82, 83, 84]);
 });
+
+test('one missed pong is tolerated, two close a silent peer with a correlated reason', {timeout: 5000}, async t => {
+  const server = createServer();
+  const pool = {query: async () => ({rows:[{seq:0}]})};
+  const logged = new Promise(resolve => {
+    t.mock.method(console, 'warn', (label, details) => {
+      if (label !== 'WebSocket closed') return;
+      const entry = JSON.parse(details);
+      if (entry.probe === 'test-1') resolve(entry);
+    });
+  });
+  const intervals = t.mock.method(globalThis, 'setInterval');
+  const hub = attachHub(server, pool, 0);
+  const tick = intervals.mock.calls.find(call => call.arguments[1] === 20000).arguments[0];
+  intervals.mock.restore();
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = 'ws://127.0.0.1:' + server.address().port + '/ws?matchId=demo&probe=test-1';
+  const ws = new WebSocket(url, {autoPong:false});
+  t.after(() => { ws.terminate(); hub.stop(); server.close(); });
+  await once(ws, 'open');
+  for (let i=0; i<2; i++) {
+    const ping = once(ws, 'ping');
+    tick();
+    await ping;
+    assert.equal(ws.readyState, WebSocket.OPEN);
+  }
+  const closed = once(ws, 'close');
+  tick();
+  assert.equal((await closed)[0], 1006);
+  const log = await logged;
+  assert.equal(log.cause, 'heartbeat-timeout');
+  assert.equal(log.probe, 'test-1');
+  assert.equal(log.missed, 2);
+});

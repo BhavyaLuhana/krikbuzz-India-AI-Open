@@ -14,16 +14,21 @@ const maxBytes = 512 * 1024;
 
 class Fan {
   pending: Frame[] | null = [];
-  alive = true;
+  missed = 0;
+  cause?: string;
+  terminate(cause: string) {
+    this.cause ??= cause;
+    this.socket.terminate();
+  }
   private extras: {seq:number,data:string}[] = [];
 
   event(seq:number, data:string) {
     if (this.socket.readyState !== WebSocket.OPEN) return;
     if (this.pending || seq > this.cursor) {
-      if (this.extras.length >= 256) return this.socket.terminate();
+      if (this.extras.length >= 256) return this.terminate('extras-limit');
       this.extras.push({seq,data});
     } else if (this.socket.bufferedAmount <= maxBytes) this.socket.send(data);
-    else this.socket.terminate();
+    else this.terminate('backpressure');
   }
 
   flush() {
@@ -33,11 +38,13 @@ class Fan {
   }
   constructor(readonly socket: WebSocket, private cursor: number) {}
 
+  get lastSent() { return this.cursor; }
+
   send(frame: Frame) {
     if (frame.seq <= this.cursor) return;
     if (frame.seq !== this.cursor + 1 || this.socket.bufferedAmount > maxBytes) {
       // A new connection can replay from the client's last applied sequence.
-      this.socket.terminate();
+      this.terminate(frame.seq !== this.cursor + 1 ? 'sequence-gap' : 'backpressure');
       return;
     }
     this.socket.send(frame.data);
@@ -48,13 +55,16 @@ class Fan {
   publish(frame: Frame) {
     if (this.socket.readyState !== WebSocket.OPEN) return;
     if (!this.pending) return this.send(frame);
-    if (this.pending.length >= 512) return this.socket.terminate();
+    if (this.pending.length >= 512) return this.terminate('pending-limit');
     this.pending.push(frame);
   }
 
   async replay(pool: Pool) {
     const through = await head(pool);
-    if (this.cursor > through) return this.socket.close(1008, 'Invalid cursor');
+    if (this.cursor > through) {
+      this.cause = 'invalid-cursor';
+      return this.socket.close(1008, 'Invalid cursor');
+    }
     while (this.cursor < through && this.socket.readyState === WebSocket.OPEN) {
       const batch = await readPage(pool, this.cursor, through);
       if (!batch.length) throw new Error('Missing delivery in replay');
@@ -62,7 +72,7 @@ class Fan {
         const deadline = Date.now() + 10000;
         while (this.socket.bufferedAmount > maxBytes / 2) {
           if (this.socket.readyState !== WebSocket.OPEN) return;
-          if (Date.now() > deadline) return this.socket.terminate();
+          if (Date.now() > deadline) return this.terminate('replay-timeout');
           await delay(20);
         }
         if (this.socket.readyState !== WebSocket.OPEN) return;
@@ -82,19 +92,35 @@ class Fan {
 export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void, reads?: MatchReads, publisher: Pool = pool) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
+  let nextId = 0;
   wss.on('connection', (socket, req) => {
-    socket.on('error', () => socket.terminate());
     const query = new URL(req.url!, 'http://localhost').searchParams;
+    const id = ++nextId;
+    const started = performance.now();
+    const tag = query.get('probe') ?? '';
+    const probe = /^[a-z0-9-]{1,48}$/.test(tag) ? tag : undefined;
+    let fan: Fan | undefined;
+    socket.on('error', () => fan ? fan.terminate('socket-error') : socket.terminate());
+    socket.on('close', (code, reason) => {
+      if (fan) fans.delete(fan);
+      if (fan && !fan.cause && [1000, 1001, 1005].includes(code)) return;
+      console.warn('WebSocket closed', JSON.stringify({
+        at: new Date().toISOString(), id, probe, code,
+        cause: fan ? fan.cause ?? 'peer-or-transport' : 'invalid-request',
+        reason: code === 1008 ? reason.toString().slice(0, 100) : undefined,
+        lastSent: fan?.lastSent, missed: fan?.missed, durationMs: Math.round(performance.now()-started)
+      }));
+    });
     const since = parseSince(query.get('since') ?? undefined);
     if (query.get('matchId') !== 'demo' || since === null || query.getAll('since').length > 1)
       return socket.close(1008, 'Invalid match or cursor');
-    const fan = new Fan(socket, since);
-    fans.add(fan);
-    socket.on('close', () => fans.delete(fan));
-    socket.on('pong', () => { fan.alive = true; });
-    void fan.replay(pool).catch(error => {
+    const client = new Fan(socket, since);
+    fan = client;
+    fans.add(client);
+    socket.on('pong', () => { client.missed = 0; });
+    void client.replay(pool).catch(error => {
       console.error('Replay failed', error.message);
-      socket.terminate();
+      client.terminate('replay-failed');
     });
   });
 
@@ -165,9 +191,11 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
   const poll = setInterval(() => { if (fans.size) wake(); }, 250);
   const heartbeat = setInterval(() => {
     for (const fan of fans) {
-      if (!fan.alive) fan.socket.terminate();
-      else if (fan.socket.readyState === WebSocket.OPEN) {
-        fan.alive = false;
+      if (fan.socket.readyState !== WebSocket.OPEN) continue;
+      // Allow one delayed pong before dropping a silent peer.
+      if (fan.missed >= 2) fan.terminate('heartbeat-timeout');
+      else {
+        fan.missed++;
         fan.socket.ping();
       }
     }
@@ -176,7 +204,8 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
     stopped = true;
     clearInterval(poll);
     clearInterval(heartbeat);
-    for (const socket of wss.clients) socket.terminate();
+    for (const fan of fans) fan.terminate('server-shutdown');
+    for (const socket of wss.clients) if (socket.readyState === WebSocket.OPEN) socket.terminate();
     wss.close();
   }};
 }

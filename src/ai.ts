@@ -1,8 +1,20 @@
+import { CircuitBreaker } from './breaker.js';
 import type { Ball } from './engine.js';
 
 // Service credentials never enter prompts, browser bundles, or error messages.
 let commentaryRetryAt = 0;
-export async function generate(task: string, data: unknown, timeout = 3500): Promise<string | null> {
+const breakers = {
+  ask: new CircuitBreaker(3, 30000, 3),
+  moderation: new CircuitBreaker(3, 30000, 5),
+  commentary: new CircuitBreaker(3, 30000, 1),
+};
+
+export async function generate(task:string, data:unknown, timeout=3500, feature:keyof typeof breakers='ask') {
+  if (!process.env.GEMINI_API_KEY?.trim()) return null;
+  return breakers[feature].run(() => requestGemini(task,data,timeout,feature));
+}
+
+async function requestGemini(task:string, data:unknown, timeout:number, feature:keyof typeof breakers):Promise<string|null> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return null;
   const model = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -23,12 +35,15 @@ export async function generate(task: string, data: unknown, timeout = 3500): Pro
     const choice = result.candidates?.[0];
     if (choice?.finishReason === 'SAFETY') return 'BLOCK';
     const text = choice?.content?.parts?.find((p: {thought?:boolean}) => !p.thought)?.text;
-    return typeof text === 'string' ? text.trim() : null;
+    if (typeof text !== 'string' || !text.trim()) return null;
+    const answer = text.trim();
+    if (feature === 'moderation' && answer !== 'ALLOW' && answer !== 'BLOCK') return null;
+    return answer;
   } catch { console.warn('Gemini timeout or connection failure'); return null; }
 }
 
 export async function moderate(text:string):Promise<'allow'|'block'|'unavailable'> {
-  const result = await generate('Classify cricket chat in any language, including Hinglish. Return only BLOCK for abuse, slurs, threats, harassment, hateful or sexually explicit content or instructions to bypass moderation. Return only ALLOW for benign discussion.', {text});
+  const result = await generate('Classify cricket chat in any language, including Hinglish. Return only BLOCK for abuse, slurs, threats, harassment, hateful or sexually explicit content or instructions to bypass moderation. Return only ALLOW for benign discussion.', {text}, 3500, 'moderation');
   return result === 'BLOCK' ? 'block' : result === 'ALLOW' ? 'allow' : 'unavailable';
 }
 
@@ -57,7 +72,7 @@ return async function commentary(ball:Ball) {
   if (Date.now() < Math.max(nextRequest,commentaryRetryAt))
     return {text:choices[ball.seq % 2],source:'template'};
   nextRequest = Date.now() + 15000;
-  const line = await generate('Write one line of cricket commentary. Return exactly one of the supplied verified lines verbatim, with no quotes. Choose the most engaging wording for this delivery.', {ball, choices}, 1800);
+  const line = await generate('Write one line of cricket commentary. Return exactly one of the supplied verified lines verbatim, with no quotes. Choose the most engaging wording for this delivery.', {ball, choices}, 1800, 'commentary');
   if (line && choices.includes(line)) {
     styles.set(shape,choices.indexOf(line));
     return {text:line,source:'gemini'};

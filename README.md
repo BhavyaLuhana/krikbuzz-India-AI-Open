@@ -2,7 +2,7 @@
 
 A live five-over match between Mumbai Waves and Delhi Falcons. The score, ball feed and innings scorecard update together. Switch innings or filter boundaries and wickets while the match continues.
 
-**Day 4** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
+**Feature status** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
 
 ## Stack
 
@@ -10,7 +10,7 @@ Express and ws share one Node HTTP server. PostgreSQL stores deliveries and the 
 
 ## Release gates
 
-Verify M1–M3 on the public service before claiming a production pass. The [four-day plan](ARCHITECTURE.md#delivery-plan) ends before 26 December 2026, 11:59 PM IST. Aim to submit by 9 PM IST.
+The deployed baseline passed two consecutive 50-client tests. The Phase 1 changes below have been checked locally and still need deployment verification. The [four-day plan](ARCHITECTURE.md#delivery-plan) ends before 26 December 2026, 11:59 PM IST. Aim to submit by 9 PM IST.
 
 | Requirement | Evidence needed before marking complete |
 | --- | --- |
@@ -83,11 +83,11 @@ Buckets are `0-5`, `6-10`, `11+`. Chat and prediction submission require authent
 
 ## Deployment
 
-[Render service](https://krikbuzz-india-ai-open.onrender.com) · Day 2 passed the deployed test. Day 3 needs a new deployment. Use the existing manually configured Free Node service with a blank root, build `npm ci --include=dev && npm run build`, start `npm run migrate && npm run seed && npm start`, and health check `/api/health`. Keep the same database and seed credentials across deploys. No pre-deploy command is needed. The simulator pauses during sleep and resumes on wake without inventing deliveries.
+[Render service](https://krikbuzz-india-ai-open.onrender.com) · The deployed baseline includes the resilience changes. Use the existing manually configured Free Node service with a blank root, build `npm ci --include=dev && npm run build`, start `npm run migrate && npm run seed && npm start`, and health check `/api/health`. Keep the same database and seed credentials across deploys. No pre-deploy command is needed. The simulator pauses during sleep and resumes on wake without inventing deliveries.
 
 [Render supports long-lived WebSockets](https://render.com/docs/websocket). Use wss on the public URL. [Free instances](https://render.com/docs/free) have idle sleep for web services and a 30-day database lifetime.
 
-Plan for database continuity through 31 January 2027. Gemini chooses verified commentary wording for new delivery types. Cache the wording choice and fill in current player names and runs. Commentary requests are limited to four per minute with viewers. Idle play and outages use templates. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) for moderation and Ask.
+Follow the [database continuity guide](DATABASE-CONTINUITY.md) before Render Postgres expires. With viewers, the worker requests a fresh line per delivery from verified fragments. At 2.5 seconds per delivery that can reach 24 requests per minute. Templates cover idle play, failure, cooldown and quota exhaustion. Check [Gemini quotas](https://ai.google.dev/gemini-api/docs/rate-limits) for moderation and Ask.
 
 Run the local server in one terminal and the load script in another. The final argument is deliveries per client. Only run against the public service after deploying the matching revision.
 
@@ -109,12 +109,12 @@ npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
 - Production build and 12 automated tests passed. Run `node scripts/race.mjs` against local PostgreSQL after building to test concurrent writers in a disposable schema.
 - Fifty WebSockets received deliveries 2–101. All 5,000 payloads matched REST in order with zero gaps or duplicates. Local latency from the server's pre-insert timestamp to receipt was 6.5 ms median, 9.5 ms p95, 12.5 ms p99 and 15.5 ms maximum (clock estimate ±0.5 ms). The longest delivery interval was 2.674 seconds.
 - Ten reconnecting clients recovered 103–105 and continued with 106. No gaps or duplicate frames.
-- Headless Chrome checked 320, 375 and 1280 px widths, an offline interval, filtering and innings navigation. A real phone and the deployed service still need verification.
+- Headless Chrome checked 320, 375 and 1280 px widths, an offline interval, filtering and innings navigation. A later fresh browser session verified public mobile replay. Physical device checks remain open.
 - The existing public service returned 404 for /api/matches before the Day 2 push. The results above apply only to localhost.
 
 ## Verification and AI usage
 
-Run contract tests for every row above and unit tests for score, bucket boundaries and the sliding window. Run these two checks against the public URL.
+The suite covers the required routes, scoring, bucket boundaries and the chat sliding window. Run these two checks against the public URL.
 
 1. Connect 50 clients at the same current cursor. Once all are ready, capture 100 consecutive live balls. Compare each stream with REST over the same range. Require 5,000 unique client–ball pairs, zero gaps, duplicates or inversions and **every arrival under 1,000 ms**. Log p50/p95/p99/max. Use a server timestamp just before commit and estimate clock offset via repeated timed HTTP requests with server timestamps. Include uncertainty from round-trip time and rerun borderline measurements.
 2. Disconnect ten clients for at least three balls. Reconnect with each last applied seq while simulation continues. Compare every recovered sequence against REST. Replay frames are excluded from live latency. Repeat with delayed AI and verify only ball frames count. See the [worked example](ARCHITECTURE.md#walkthrough-fixture).
@@ -140,7 +140,7 @@ The second run flagged 41 of 5,000 arrivals across 26 clients and 35 sequences i
 
 ## Single-instance performance check
 
-All 29 tests passed. An accelerated localhost run with PGlite, forced deliveries every 180 ms and no commentary worker delivered 100 balls to each of 50 sockets. All 5,000 matched REST in order. Median 2.5 ms, p95 4.5 ms, p99 5.5 ms and maximum 8.5 ms with clock uncertainty ±0.5 ms. Ten clients replayed 102–104 and received 105 live. The optimized build still needs a public run under normal conditions.
+All 29 tests passed. An accelerated localhost run with PGlite, forced deliveries every 180 ms and no commentary worker delivered 100 balls to each of 50 sockets. All 5,000 matched REST in order. Median 2.5 ms, p95 4.5 ms, p99 5.5 ms and maximum 8.5 ms with clock uncertainty ±0.5 ms. Ten clients replayed 102–104 and received 105 live. See the subsequent Render results below.
 
 ## Render baseline and local resilience checks
 
@@ -151,7 +151,7 @@ All 29 tests passed. An accelerated localhost run with PGlite, forced deliveries
 
 Each run used 50 clients and 100 deliveries, matched REST in order and recovered ten disconnected clients. On Render the live range was 2499–2598 and replay covered 2600–2603. The longest recorded interval was 2722 ms. Clock uncertainty was ±51.5 ms. The earlier failures remain relevant. This single pass does not establish their cause.
 
-The local build passed 34 automated tests. Migration 006 applied twice. Docker was offline, so the accelerated test used a single embedded database and omitted the commentary worker. It did not exercise independent production pools. Headless Chrome confirmed the browser timing entry. Run the public check again after deploying the resilience changes.
+The local build passed 34 automated tests. Migration 006 applied twice. Docker was offline, so the accelerated test used a single embedded database and omitted the commentary worker. It did not exercise independent production pools. Headless Chrome confirmed the browser timing entry. The subsequent public run is recorded below.
 
 ### Render verification
 
@@ -160,3 +160,16 @@ Compare the actual web and database regions and use the internal database URL fo
 ```powershell
 npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
 ```
+
+## Mandatory audit follow-up
+
+The entrant reported 5,000 live arrivals for sequences 4897–4996, median 68.5 ms, p95 138.5 ms, p99 226.5 ms and maximum 245.5 ms with ±56.5 ms clock uncertainty. No gaps, duplicates or late arrivals. Ten returning clients recovered through 5001. This result predates the following changes.
+
+- M1 and M5 now reject locally abusive display names and moderate name and chat together. Historical names that match the local filter appear as Cricket Fan. Rate limits remain process-local.
+- M2 and M4 now draw deliveries independently of public sequence numbers. Only persisted outcomes drive replay.
+- M6 generates per-delivery commentary from verified fragments. The stored source distinguishes validated Gemini output and local fallback.
+- M7 preserves edits during chat submission and offers a keyboard-accessible retry on initial failure.
+
+The local production build passed 37 tests. A 360 px Chrome check verified manual retry and chat draft retention. With an artificial 700 ms provider delay and accelerated 180 ms simulation, 50 sockets received all 5,000 deliveries in order, maximum 7.5 ms, and ten reconnects passed. This checks isolation on PGlite. Retest the deployed service and physical phone before submission.
+
+**AI usage log.** Astra reviewed replay and grounding, replaced predictable simulation and checked integration. Sol implemented display-name protection and UI recovery. Luna drafted moderation regression tests. Review corrected a mock that intercepted localhost requests and updated the leaderboard fixture to include a real display name. See [decisions](DECISIONS.md) for earlier changes and limitations.

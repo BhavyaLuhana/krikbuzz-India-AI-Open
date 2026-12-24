@@ -25,7 +25,7 @@ Sol implemented Express, SQL migration and auth. Luna drafted the setup files, s
 - The isolated database ran out of memory in the sandbox. Outside it the first run passed 4/5. The wrong-password fixture was shorter than the minimum, so validation returned 400. Split malformed input from valid-length bad credentials (401). Added a concurrent duplicate signup and role revocation check. Clean install, build and 5/5 tests passed.
 - Docker Compose validated but the Windows system drive filled during the PostgreSQL download. Stopped Docker and ran a disposable PostgreSQL 17 server on a separate drive. Migration and seeding passed twice. The smoke script verified health, both seeded logins and fan 403 versus admin 501. The temporary database was removed. No simulator exists yet.
 - The JWT identifies a user. The database supplies the current role on each protected request, so revocation works without waiting for token expiry.
-- Public deployment, phone check and entrant review remain pending. No commits created.
+- At this stage deployment and phone checks were pending. Later public results appear in README.md.
 
 ## Day 2 · Scoring and delivery
 
@@ -54,8 +54,16 @@ Sol implemented the transaction, snapshot, routes and React scoreboard. Luna dra
 
 ## Performance follow-up
 
-Astra implemented direct post-commit broadcasts with gap recovery. Sol added shared match reads and endpoint wiring. Luna added WebSocket race tests. Cache tests check concurrent reads, invalidation during a query and recovery after failure. The initial fixture omitted the over number needed to detect settlement. Correcting the fixture preserved the real scoring rule. Keep one instance until there is evidence that server capacity limits delivery. The earlier public latency failures remain open.
+Astra implemented direct post-commit broadcasts with gap recovery. Sol added shared match reads and endpoint wiring. Luna added WebSocket race tests. Cache tests check concurrent reads, invalidation during a query and recovery after failure. The initial fixture omitted the over number needed to detect settlement. Correcting the fixture preserved the real scoring rule. Keep one instance until there is evidence that server capacity limits delivery. Later public runs passed, although the original latency spikes remain unexplained.
 
 ## Resilience and delivery measurements
 
 Astra handled resource isolation, latency instrumentation, Gemini failure handling, SQL and integration. Sol added selective HTTP compression and cache policy. Luna drafted regression tests. Keep the ten-connection ceiling while protecting simulation from read bursts. Keep the same strict live threshold across runs. A disposable PostgreSQL EXPLAIN ANALYZE on 10,000 predictions used predictions_pending_over. Test production using the actual service and database in the same region when available. No infrastructure migration was made.
+
+## Phase 1 mandatory audit follow-up
+
+- Reproduced the name loophole locally. The same phrase returned 422 in message text and was broadcast when used as a display name. Sol added signup checks, chat and auth masking, draft revision tracking and connection recovery. Astra wired leaderboard masking. Luna added abuse and rate-limit tests.
+- Replaced the public sequence hash with a private random draw. No prediction request can supply the draw. Stored balls remain authoritative through restart and replay.
+- A production sample showed 141 cached wording choices in 148 older deliveries. Astra replaced that cache with per-ball composition checked against a finite set of current-ball facts. An actual Gemini request returned a valid four and score. The higher request rate can consume shared quota. A template fallback never turns into an AI claim.
+- The first regression run exposed two test fixture issues. Scope the provider mock to Gemini, keep localhost HTTP intact and give leaderboard fixtures a name. All 37 tests then passed. The slow-provider stress test and keyboard retry checks are documented in README.md.
+- The entrant confirmed both Render resources use Singapore and the internal URL. The [continuity runbook](DATABASE-CONTINUITY.md) covers the January expiry risk. The read-only check ran against a disposable database. No hosted data was moved.

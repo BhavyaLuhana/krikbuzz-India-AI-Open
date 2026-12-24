@@ -17,7 +17,7 @@ Reconnect with `since=80`. Force 82 to commit after socket registration but befo
 
 ## Scope and assumptions
 
-Day 3 adds predictions, chat and AI to the committed match stream. One always-live `demo` match runs simulated limited-overs innings. A single free Render web instance owns simulation and WebSocket fan-out initially. PostgreSQL is the source of truth. The target is under one second from ball commit to connected clients, subject to network latency. Free hosting pauses the simulator during idle sleep.
+Predictions, chat and AI share the committed match stream. One always-live `demo` match runs simulated limited-overs innings. A single free Render web instance owns simulation and WebSocket fan-out initially. PostgreSQL is the source of truth. The target is under one second from ball commit to connected clients, subject to network latency. Free hosting pauses the simulator during idle sleep.
 
 ## Components
 
@@ -40,7 +40,7 @@ Serve Vite build from Express for same-origin requests. Use password hashing wit
 
 ## Data model
 
-Migrations 001–005 store users, matches, balls, predictions and chats. Commentary and source live in the ball payload. A partial index over commentary_pending is the durable queue. The demo event includes batter, bowler, batRuns, extras, extraType, legal, wicket, innings, zero-based over and recordedAt (epoch ms before insert). The match snapshot includes the latest 24 events. The browser loads the current game separately and keeps the contiguous cursor in memory.
+Migrations 001–006 store users, matches, balls, predictions and chats. Commentary and source live in the ball payload. A partial index over commentary_pending is the durable queue. The demo event includes batter, bowler, batRuns, extras, extraType, legal, wicket, innings, zero-based over and recordedAt (epoch ms before insert). The match snapshot includes the latest 24 events. The browser loads the current game separately and keeps the contiguous cursor in memory.
 
 | Table | Key fields and constraints |
 | --- | --- |
@@ -70,11 +70,11 @@ Use zero-based over numbers and one-based innings. Accept predictions only for t
 
 ## AI and chat
 
-Broadcast each committed ball before waking the commentary worker. It reads pending rows in sequence order. Gemini chooses among fact-checked lines constructed from that ball. Cache only the selected wording index per delivery shape. Substitute the current players and runs every time. With viewers, limit new requests to one per 15 seconds, with a 1.8-second timeout and a one-minute commentary cooldown on HTTP 429. With no viewers, during cooldown or on failure, choose a factual template. Persist the line and its source (gemini, gemini-cache or template) before publishing a separate commentary event keyed by seq. The conditional update prevents duplicate completion and pending rows survive restart.
+Broadcast each committed ball before waking the commentary worker. It reads pending rows in sequence order. When fans are watching, Gemini composes a fresh line using an opener, outcome and optional score or milestone derived from that delivery alone. The server enumerates valid combinations and accepts only an exact match. No generated line is reused for a different delivery. A 1.8-second timeout, HTTP 429 cooldown, malformed output or no viewers lead to a factual fallback. Store the line with source gemini or template and publish a separate commentary frame keyed by seq. Older rows can still carry gemini-cache. The conditional update prevents duplicate completion and pending rows survive restart.
 
 Ask supports a bounded set of stored-data questions such as top scorer and current score. Map recognized questions to parameterized queries and calculate statistics in SQL or TypeScript. Gemini returns only an intent from a fixed list. Validate scope, question shape and roster references independently. Reject ambiguous or multi-part requests. The server selects a fixed query, pins it to the innings and committed sequence H, and renders the entire answer. For top scorer group by batter and sum batRuns through H, returning all ties. Return H as seq and the contributing sequences as evidence alongside answer. On provider failure support exact known question patterns or refuse. Refuse unsupported questions. Test fabricated numbers, missing data and prompt injection.
 
-Chat uses a per-user sliding window of five submissions per ten seconds in the initial single process. Reject excess with 429. Apply length and local abuse filters, then Gemini moderation. Fail closed on moderation outages with 503 and do not publish. Return 422 for blocked content. Persist approved messages before broadcasting a separate chat event to the match.
+Chat uses a per-user sliding window of five submissions per ten seconds in the initial single process. Reject excess with 429. Check signup names locally. Apply length and normalized abuse filters to chat, then send both name and message for Gemini moderation. Mask locally flagged legacy names on public reads. Fail closed on moderation outages with 503 and do not publish. Return 422 for blocked content. Persist approved messages before broadcasting a separate chat event to the match.
 
 ## Scale and failure handling
 
@@ -93,7 +93,7 @@ Prioritize M1-M7. Defer Redis, innings highlights and bonuses until mandatory te
 
 ## Operational assumptions
 
-Simulation uses deterministic generated deliveries and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. See README for measured results. Public Day 3 verification remains pending.
+Simulation draws each delivery using Node randomInt(1000) inside the locked write transaction and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. See README for measured results. The pre-Phase 1 public test results are in README.md.
 
 ## Current player answers
 

@@ -128,7 +128,14 @@ try {
   const percentile = p => latencies[Math.max(0, Math.ceil(p * latencies.length) - 1)];
   console.log({ sockets: 50, samples: latencies.length, p50Ms: percentile(.5),
     p95Ms: percentile(.95), p99Ms: percentile(.99), maxMs: latencies.at(-1) });
-  assert(latencies.every(n => n + uncertainty < 1000), 'latency reached 1 second');
+  // Complete the independent replay check even when live latency fails.
+  const late = live.flatMap(state => state.balls.filter(({ball, received}) =>
+    ball.seq <= end && received + offset - ball.recordedAt + uncertainty >= 1000));
+  const times = live[0].balls.filter(({ball}) => ball.seq <= end).map(({ball}) => ball.recordedAt);
+  console.log({ lateSamples: late.length, affectedClients: live.filter(state =>
+    state.balls.some(entry => late.includes(entry))).length,
+    affectedSequences: [...new Set(late.map(entry => entry.ball.seq))],
+    longestRecordedIntervalMs: times.length < 2 ? null : Math.max(...times.slice(1).map((t,i) => t-times[i])) });
   for (const state of live) close(state);
 
   const cursor = await snapshot();
@@ -152,6 +159,7 @@ try {
   await verify(replay, resume + 1, replayEnd);
   console.log({ reconnectSockets: 10, skippedAtLeast: 3, replayEnd });
   for (const state of replay) close(state);
+  assert(latencies.every(n => n + uncertainty < 1000), 'latency reached 1 second');
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

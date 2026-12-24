@@ -117,6 +117,11 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
           if (ball.seq !== published + 1) throw new Error('Missing committed delivery');
           const frame = encode(ball);
           for (const fan of fans) fan.publish(frame);
+          // Compare server-side queueing with the end-to-end load report.
+          const lagMs = Date.now() - ball.recordedAt;
+          if (fans.size && lagMs >= 500) {
+            console.warn('Slow ball broadcast', {seq: ball.seq, lagMs, clients: fans.size});
+          }
           published = ball.seq;
           afterBall?.();
           if (afterBall && fans.size && (ball.score.legalBalls <= 1 ||

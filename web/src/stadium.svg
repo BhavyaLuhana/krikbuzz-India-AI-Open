@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 360" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1">
+ <stop stop-color="#282058"/><stop offset=".3" stop-color="#7452c5"/><stop offset=".52" stop-color="#dc7ab0"/><stop offset=".68" stop-color="#ffbc84"/><stop offset="1" stop-color="#462363"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#fff" stop-opacity=".94"/><stop offset=".22" stop-color="#c1dcff" stop-opacity=".6"/><stop offset="1" stop-color="#9687ff" stop-opacity="0"/></radialGradient>
+ <radialGradient id="grass"><stop stop-color="#50ac98"/><stop offset=".75" stop-color="#1e646d"/><stop offset="1" stop-color="#173255"/></radialGradient>
+ <linearGradient id="shade"><stop stop-color="#0c0c27"/><stop offset=".22" stop-color="#141037" stop-opacity=".89"/><stop offset=".42" stop-color="#251339" stop-opacity=".02"/><stop offset=".58" stop-color="#251339" stop-opacity=".02"/><stop offset=".78" stop-color="#141037" stop-opacity=".89"/><stop offset="1" stop-color="#0c0c27"/></linearGradient>
+ <pattern id="lights" width="8" height="7" patternUnits="userSpaceOnUse"><rect width="6.5" height="5.5" rx="2" fill="#fff"/></pattern>
+ <pattern id="fans" width="37" height="19" patternUnits="userSpaceOnUse">
+ <path d="M2 6h3m7 5h2m13 3h3m-13 3h4M7 16h2m13-9h3m6-4h4" stroke="#8076c4" stroke-width="2"/>
+ <path d="M1 13h2m6-9h2m7 6h2M32 10h2" stroke="#ffd1b4" stroke-width="1.5"/>
+ <path d="M14 4h4m6 12h2m8 1h3" stroke="#f68dc5" stroke-width="2"/>
+ <path d="M4 18h3m1-9h2m17-4h2m-7-4h2" stroke="white" stroke-width="1.5"/>
+ </pattern>
+ <g id="tower">
+ <path d="M-11 160-6 10H6L11 160M-6 28l13 18-14 18 15 20-16 21 17 23-19 22M6 28-7 46l14 18-15 20 16 21-17 23 19 22" fill="none" stroke="#2e255a" stroke-width="3"/>
+ <ellipse rx="130" ry="115" fill="url(#glow)"/>
+ <rect x="-50" y="-18" width="100" height="36" rx="4" fill="#c9d5fa"/>
+ <rect x="-48" y="-17" width="96" height="34" fill="url(#lights)"/>
+ <path d="M-98 0H98M0-50V50" stroke="#fff" opacity=".42"/>
+ </g>
+ <g id="stand">
+ <path d="M0 85Q350 213 700 218V326L0 360Z" fill="#21184a"/>
+ <path d="M0 92Q350 220 700 224V301L0 340Z" fill="url(#fans)"/>
+ <g fill="none">
+ <path d="M0 130Q350 243 700 247" stroke="#281c58" stroke-width="13"/>
+ <path d="M0 126Q350 239 700 243" stroke="#eea2e1" stroke-width="3"/>
+ <path d="M0 194Q350 267 700 269" stroke="#302156" stroke-width="12"/>
+ <path d="M0 197Q350 270 700 272" stroke="#fbb892" stroke-width="2"/>
+ <path d="M0 80Q350 208 700 213" stroke="#30234f" stroke-width="9"/>
+ <path d="M0 76Q350 204 700 209" stroke="#ffd1c4" stroke-width="2"/>
+ <path d="M0 84Q350 212 700 217" stroke="#fff" stroke-width="3" stroke-dasharray="5 8"/>
+ <path d="M350 188l-65 130M430 205l-45 103M508 212l-28 96M585 219l-20 73M655 221l-9 63" stroke="#211c46" stroke-width="7"/>
+ </g></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1400v360H0z"/>
+<g fill="#ffc4c6" opacity=".26">
+<path d="M296 53l296 44-116-8 131 26-293-37zM1150 42 803 109l143-18-180 46 444-70zM473 141l191 17-120-4zm405 8-172 26 95-8z"/>
+</g>
+<path fill="#704477" d="M430 231v-46h21v-12h23v20h38v-12h37v-18h16v35h14v-20h15v23h24v-12h19v11h13v-22h9v-9h5v9h9v23h39v-15h10v-4h18v18h23v-17h18v10h18v-34h25v41h10v-24h16v16h45v-19h45v60z"/>
+<use href="#tower" transform="translate(478 82) rotate(9)"/><use href="#tower" transform="translate(922 82) rotate(-9)"/>
+<use href="#tower" transform="translate(603 145) scale(.42) rotate(5)"/><use href="#tower" transform="translate(797 145) scale(.42) rotate(-5)"/>
+<use href="#stand"/><use href="#stand" transform="translate(1400 0) scale(-1 1)"/>
+<ellipse cx="700" cy="366" rx="520" ry="88" fill="url(#grass)" stroke="#ecbbf1" stroke-width="5"/>
+<path d="M602 283l-130 77h73l90-78zm196 0 130 77h-73l-90-78zm-150 77 28-79h-26l-63 79zm104 0-28-79h26l63 79z" fill="#9af0af" opacity=".14"/>
+<ellipse cx="700" cy="366" rx="451" ry="81" fill="none" stroke="#b8f5cf" stroke-width="2"/>
+<path d="M682 303h36l24 46h-84z" fill="#c4a387"/>
+<path d="M675 310h50m-69 30h88m-56-34h24m-41 38h58" stroke="#fff" fill="none"/>
+<path d="M697 305v-10m3 10v-10m3 10v-10m-8 49v-17m5 17v-17m5 17v-17" stroke="#2a1645" stroke-width="2"/>
+<path fill="url(#shade)" d="M0 0h1400v360H0z"/>
+</svg>

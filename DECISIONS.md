@@ -55,3 +55,7 @@ Sol implemented the transaction, snapshot, routes and React scoreboard. Luna dra
 ## Performance follow-up
 
 Astra implemented direct post-commit broadcasts with gap recovery. Sol added shared match reads and endpoint wiring. Luna added WebSocket race tests. Cache tests check concurrent reads, invalidation during a query and recovery after failure. The initial fixture omitted the over number needed to detect settlement. Correcting the fixture preserved the real scoring rule. Keep one instance until there is evidence that server capacity limits delivery. The earlier public latency failures remain open.
+
+## Resilience and delivery measurements
+
+Astra handled resource isolation, latency instrumentation, Gemini failure handling, SQL and integration. Sol added selective HTTP compression and cache policy. Luna drafted regression tests. Keep the ten-connection ceiling while protecting simulation from read bursts. Keep the same strict live threshold across runs. A disposable PostgreSQL EXPLAIN ANALYZE on 10,000 predictions used predictions_pending_over. Test production using the actual service and database in the same region when available. No infrastructure migration was made.

@@ -104,3 +104,13 @@ Individual totals use bat runs only. The recent delivery list includes wides and
 ## Shared match reads
 
 One process holds the public scoreboard and leaderboard in memory for up to five seconds. Concurrent callers share the same pending database read. A committed delivery or persisted commentary invalidates the scoreboard. Over completion, an innings change or an innings ending invalidates rankings. An invalidated query that completes late retries against the current cache. Rejected queries are evicted. Personal predictions, permissions and replay always use the database. Additional server instances would need coordinated invalidation.
+
+## Delivery timing and isolation
+
+The process reserves two PostgreSQL connections for simulation and ordered publication, seven for HTTP and replay, and one for commentary. The ten-connection ceiling applies per process. Public match reads and leaderboard refreshes use the API pool. A provider request never holds the commentary connection. The pools share the same PostgreSQL instance, so locks and database CPU can still affect other workloads.
+
+Every 20 locally published deliveries with viewers, the server logs pool wait, transaction, commit-to-hub, fan-out and commit-to-enqueue times. Each summary reports p50, p95 and p99. The p99 of a 20-sample window is its maximum. A ball taking at least 250 ms from acquisition request through enqueue gets its own log line. Set LOG_BALL_TIMINGS=1 temporarily to correlate every sequence. Enqueue measures local socket work, which can include buffering during replay. The load script separately measures the pre-insert recordedAt timestamp through client receipt with clock uncertainty. Chrome exposes the latest contiguous receive-to-React-effect measure under krikbuzz-receive-to-commit. This excludes network time and does not certify paint completion.
+
+The Gemini features have separate failure counters. Three failures pause that feature for 30 seconds before a single trial. Concurrency limits are five moderation calls, three Ask classifications and one commentary request. Overload or failure preserves local Ask patterns and commentary templates. Chat fails closed. WebSocket frames remain uncompressed. HTTP compression is scoped to public snapshot, history and static responses. API responses are no-store. HTML revalidates and fingerprinted Vite assets are immutable for a year.
+
+The pending-picks index excludes settled and voided predictions. Over settlement checks for one pending pick, computes the over once and updates every bucket in one statement. The free-hit lookup uses the indexed integer innings expression.

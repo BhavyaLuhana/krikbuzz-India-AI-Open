@@ -141,3 +141,22 @@ The second run flagged 41 of 5,000 arrivals across 26 clients and 35 sequences i
 ## Single-instance performance check
 
 All 29 tests passed. An accelerated localhost run with PGlite, forced deliveries every 180 ms and no commentary worker delivered 100 balls to each of 50 sockets. All 5,000 matched REST in order. Median 2.5 ms, p95 4.5 ms, p99 5.5 ms and maximum 8.5 ms with clock uncertainty ±0.5 ms. Ten clients replayed 102–104 and received 105 live. The optimized build still needs a public run under normal conditions.
+
+## Render baseline and local resilience checks
+
+| Build and environment | Samples | Median | p95 | p99 | Max | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Day 4 public bundle after the cache and direct-publish push | 5,000 | 82.5 ms | 117.5 ms | 172.5 ms | 238.5 ms | Pass |
+| Local resilience build, PGlite, 180 ms forced deliveries | 5,000 | 2.5 ms | 4.5 ms | 5.5 ms | 6.5 ms | Pass |
+
+Each run used 50 clients and 100 deliveries, matched REST in order and recovered ten disconnected clients. On Render the live range was 2499–2598 and replay covered 2600–2603. The longest recorded interval was 2722 ms. Clock uncertainty was ±51.5 ms. The earlier failures remain relevant. This single pass does not establish their cause.
+
+The local build passed 34 automated tests. Migration 006 applied twice. Docker was offline, so the accelerated test used a single embedded database and omitted the commentary worker. It did not exercise independent production pools. Headless Chrome confirmed the browser timing entry. Run the public check again after deploying the resilience changes.
+
+### Render verification
+
+Compare the actual web and database regions and use the internal database URL for matching Render regions and workspace. The blueprint requests Singapore for the web service. Leave the existing build and start commands in place. Look for Applied db/006.sql and Krikbuzz listening in logs. With viewers, look for Broadcast timings every 20 live deliveries. LOG_BALL_TIMINGS=1 is optional for troubleshooting. Keep database URLs and API keys private.
+
+```powershell
+npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
+```

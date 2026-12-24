@@ -17,6 +17,17 @@ function isBall(ball) {
 
 export function useMatch() {
   const [match, setMatch] = useState(initial);
+  const receivedAt = useRef(null);
+  useEffect(() => {
+    const sample = receivedAt.current;
+    if (!sample || sample.seq !== match.seq) return;
+    receivedAt.current = null;
+    // Local browser diagnostic only. React commit is not proof of screen paint.
+    performance.clearMeasures('krikbuzz-receive-to-commit');
+    performance.measure('krikbuzz-receive-to-commit', {
+      start: sample.time, end: performance.now(), detail: {seq: sample.seq}
+    });
+  }, [match.seq]);
   const reloadHistory = useRef(() => {});
   const retryHistory = useCallback(() => reloadHistory.current(), []);
 
@@ -215,6 +226,9 @@ export function useMatch() {
               return;
             }
             if (!isBall(ball)) return;
+            if (ball.seq === cursor + 1 && !repairing && !pending.size) {
+              receivedAt.current = {seq:ball.seq,time:performance.now()};
+            }
             receive([ball]);
             if (pending.size) {
               status('syncing');

@@ -11,6 +11,7 @@ import { authRouter, requireAuth, requireAdmin } from './auth.js';
 import type { MatchReads } from './reads.js';
 import { snapshot, advance, type Ball } from './engine.js';
 import { readPage, head, parseSince } from './history.js';
+import { recentBroadcasts } from './timing.js';
 
 const staticRoot = fileURLToPath(new URL('../web/dist/', import.meta.url));
 const compressPublic = compression({
@@ -58,8 +59,9 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
     res.status(200).json({ status: 'ok' });
   });
 
-  app.get('/api/time', (_req, res) => {
-    res.json({ now: Date.now() });
+  app.get('/api/time', (req, res) => {
+    const now = Date.now();
+    res.json(req.query.diagnostics === '1' ? { now, broadcasts: recentBroadcasts() } : { now });
   });
 
   app.use(express.json({ limit: '100kb' }));

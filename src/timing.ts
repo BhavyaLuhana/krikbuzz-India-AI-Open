@@ -3,6 +3,18 @@ import type { Ball } from './engine.js';
 type Transaction = {waitMs:number; transactionMs:number; committedAt:number};
 const timings = new WeakMap<Ball, Transaction>();
 const samples: number[][] = [];
+type Broadcast = Pick<Ball, 'seq' | 'recordedAt'> & {
+  enqueuedAt:number;
+  commitToEnqueueMs:number;
+  fanoutMs:number;
+  clients:number;
+};
+const broadcasts: Broadcast[] = [];
+const broadcastLimit = 256;
+
+export function recentBroadcasts(): readonly Broadcast[] {
+  return broadcasts.slice();
+}
 const round = (n:number) => Math.round(n*100)/100;
 
 export function markCommit(ball:Ball, started:number, acquired:number) {
@@ -16,9 +28,13 @@ export function recordBroadcast(ball:Ball, start:number, clients:number) {
   const transaction = timings.get(ball);
   if (!transaction || clients === 0) return;
   const end = performance.now();
+  const enqueuedAt = Date.now();
   const values = [transaction.waitMs,transaction.transactionMs,start-transaction.committedAt,
     end-start,end-transaction.committedAt];
   const names = ['poolWaitMs','transactionMs','commitToHubMs','fanoutMs','commitToEnqueueMs'];
+  if (broadcasts.length === broadcastLimit) broadcasts.shift();
+  broadcasts.push({seq:ball.seq, recordedAt:ball.recordedAt, enqueuedAt,
+    commitToEnqueueMs:round(values[4]), fanoutMs:round(values[3]), clients});
   samples.push(values);
   if (values[0]+values[1]+values[4] >= 250 || process.env.LOG_BALL_TIMINGS === '1') {
     console.info('Ball timing', {seq:ball.seq, clients,

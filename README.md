@@ -2,7 +2,7 @@
 
 A live five-over match between Mumbai Waves and Delhi Falcons. The score, ball feed and innings scorecard update together. Switch innings or filter boundaries and wickets while the match continues.
 
-**Day 3** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
+**Day 4** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
 
 ## Stack
 
@@ -98,7 +98,7 @@ npm.cmd run test:load -- https://krikbuzz-india-ai-open.onrender.com 100
 
 ## Day 3 local verification
 
-17 automated tests passed. Ten competing submissions for one pick accepted exactly one. With fallback commentary, 50 sockets received 5,000 events with no gaps or duplicates and 17.5 ms maximum latency. A shorter rerun with Gemini enabled received 500 deliveries at 9.5 ms maximum. Both reconnect checks passed. A browser login, prediction, top-scorer query and moderated chat between two browser sessions were exercised locally. A provider outage returns 503 for chat. The public deployment requires a separate run.
+17 automated tests passed. Ten competing submissions for one pick accepted exactly one. With fallback commentary, 50 sockets received 5,000 events with no gaps or duplicates and 17.5 ms maximum latency. A shorter rerun with Gemini enabled received 500 deliveries at 9.5 ms maximum. Both reconnect checks passed. A browser login, prediction, top-scorer query and moderated chat between two browser sessions were exercised locally. A provider outage returns 503 for chat. See the subsequent Render runs below.
 
 ## Day 2 deployed results
 
@@ -120,3 +120,20 @@ Run contract tests for every row above and unit tests for score, bucket boundari
 2. Disconnect ten clients for at least three balls. Reconnect with each last applied seq while simulation continues. Compare every recovered sequence against REST. Replay frames are excluded from live latency. Repeat with delayed AI and verify only ball frames count. See the [worked example](ARCHITECTURE.md#walkthrough-fixture).
 
 Day 1 passed all five isolated HTTP tests. A separate disposable PostgreSQL 17 instance passed two migration and seed cycles, health, both logins and role checks. Docker Compose configuration passed validation. Docker Postgres 17 Alpine also passed the local smoke check. See the Day 2 deployment results above. Sol implemented API and database code. Luna drafted scaffolding, seeds and tests. Astra proposed the design, Luna drafted the docs and Codex reviewed the failure cases. See [DECISIONS.md](DECISIONS.md) for overrides and outstanding human checks.
+
+## Day 4 local verification
+
+Ask Krikbuzz about the batting pair, striker, individual scores, bowler, last six deliveries or most sixes. The eight suggested questions work without a provider key. You can also type questions about run rate, wickets, boundaries, the last ball, chase target or extras. Answers cover the live innings only. Expand the supporting deliveries and compare their sequence numbers against the ball history.
+
+The production build and 24 tests passed. Headless Chrome exercised all eight suggestions and opened the evidence disclosure with Enter at widths of 320, 390 and 1366 pixels. The local run used PGlite. The keyboard toggle enabled polite score announcements. A physical phone and speech output still need verification.
+
+## Render checks before the Day 4 push
+
+Both runs matched REST across 50 clients and 100 consecutive deliveries each. Both **failed the one-second latency requirement**. No sequence gaps or duplicates occurred.
+
+| Sequences | Median | p95 | p99 | Maximum | Clock uncertainty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1684–1783 | 101 ms | 386 ms | 982 ms | 9248 ms | ±65 ms |
+| 1804–1903 | 97 ms | 312 ms | 562 ms | 4533 ms | ±66 ms |
+
+The second run flagged 41 of 5,000 arrivals across 26 clients and 35 sequences including clock uncertainty. The longest recorded delivery interval was 2733 ms. Ten clients recovered 1905–1907 and continued with 1908 in order. After deployment, rerun the same test from an independent network and compare late sequences with Render logs for slow broadcasts. The cause is still open.

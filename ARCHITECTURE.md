@@ -94,3 +94,9 @@ Prioritize M1-M7. Defer Redis, innings highlights and bonuses until mandatory te
 ## Operational assumptions
 
 Simulation uses deterministic generated deliveries and loops two five-over innings per game with increasing innings IDs within demo (1–2, 3–4, …) while preserving increasing match seq. Record innings boundaries. Health checks report process liveness. Monitor database errors, job backlog and socket disconnects separately. See README for measured results. Public Day 3 verification remains pending.
+
+## Current player answers
+
+Ask reads the post-delivery striker and non-striker positions with the innings deliveries in one PostgreSQL statement. The simulator and Ask share the same roster lookup. A single, a wicket or an over change can put a different batter on strike. At an over boundary the bowler is the one scheduled for the next delivery. Once an innings ends, no players are described as active.
+
+Individual totals use bat runs only. The recent delivery list includes wides and no-balls, counts extras in each outcome and stops at the start of this innings. The sixes calculation returns every tied leader. Known question patterns bypass Gemini. For other supported phrasings the classifier can suggest a label only, and the server checks it against the question before computing any figures.

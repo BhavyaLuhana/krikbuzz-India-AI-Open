@@ -44,3 +44,10 @@ Sol implemented the transaction, snapshot, routes and React scoreboard. Luna dra
 - The previous load test compared every JSON property. Commentary may arrive after the ball. Compare immutable delivery fields only, preserving every sequence and scoring check.
 - Store pending commentary on the ball itself. The indexed queue survives restarts without a separate broker. A conditional update wins publication once. A failed provider produces a labeled factual template.
 - Render Day 2 passed 5,000 live deliveries with maximum estimated latency 420 ms. Re-run after Day 3 is deployed.
+
+## Day 4
+
+- Astra shared player selection between the engine and Ask to avoid reporting the previous batter after a change of strike. Directly supported questions skip the provider to conserve quota for chat and commentary.
+- Sol expanded question discovery and keyboard access to evidence. The fan leaderboard explains its reset so fans can distinguish prediction points from the cricket score.
+- Luna drafted endpoint tests. Review corrected the mock player positions to use numeric roster indices and added checks against the next simulated ball, including a separate wicket fixture at an over boundary.
+- Both public runs met ordering requirements but exceeded the latency limit. The original assertion prevented replay testing after a latency failure. Keep the threshold unchanged and assert it after replay. Log server delays of at least 500 ms up to socket enqueue, including sequence and client count. The measurement ends before network delivery.

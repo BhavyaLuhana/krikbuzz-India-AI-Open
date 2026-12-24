@@ -8,7 +8,7 @@ const delivery = (seq, legalBalls) => ({
 
 test('50 readers share reads and invalidation separates score, commentary and ranking updates', async () => {
   let calls = 0;
-  const reads = new MatchReads({async query() { return {rows:[{seq:++calls}]}; }});
+  const reads = new MatchReads({async query() { return {rows:[{seq:++calls,name:'Fan'}]}; }});
   const burst = fn => Promise.all(Array.from({length:50},fn));
   reads.invalidateBall(delivery(1,1));
   await burst(() => reads.snapshot());

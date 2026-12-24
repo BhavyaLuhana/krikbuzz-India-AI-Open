@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Pool } from 'pg';
 import { requireAuth } from './auth.js';
 import { moderate } from './ai.js';
+import { locallyBlocked, safeDisplayName } from './names.js';
 
 const windowMs = 10_000;
 const maxSubmissions = 5;
@@ -29,14 +30,6 @@ export class ChatLimiter {
   }
 }
 
-const profanity = /\b(?:fuck(?:er|ers|ing|ed|s)?|motherfuck(?:er|ers|ing)|shit(?:ty|head|heads)?|bitch(?:es)?|asshole(?:s)?|bastard(?:s)?|cunt(?:s)?|dickhead(?:s)?|nigg(?:er|a)s?|faggot(?:s)?|retard(?:ed|s)?)\b/i;
-const abuse = /\b(?:kill yourself|go die|you should die|i (?:will|(?:am|'m) going to) kill you|(?:you are|you're) (?:an? )?(?:idiot|moron|stupid|worthless|loser)|kys)\b/i;
-
-function locallyBlocked(text: string): boolean {
-  const normalized = text.normalize('NFKC').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ');
-  return profanity.test(normalized) || abuse.test(normalized);
-}
-
 type StoredMessage = {
   id: string;
   text: string;
@@ -46,7 +39,7 @@ type StoredMessage = {
 type NamedMessage = StoredMessage & { name: string };
 
 function toMessage(row: NamedMessage) {
-  return { id: row.id, name: row.name, text: row.text, createdAt: row.createdAt.toISOString() };
+  return { id: row.id, name: safeDisplayName(row.name), text: row.text, createdAt: row.createdAt.toISOString() };
 }
 
 export function chat(pool: Pool, secret: string, publish: (frame: object) => void): Router {
@@ -78,14 +71,14 @@ export function chat(pool: Pool, secret: string, publish: (frame: object) => voi
       return;
     }
 
-    if (locallyBlocked(text)) {
+    if (locallyBlocked(user.name) || locallyBlocked(text)) {
       res.status(422).json({ error: 'Message blocked' });
       return;
     }
 
     let decision: Awaited<ReturnType<typeof moderate>>;
     try {
-      decision = await moderate(text);
+      decision = await moderate(JSON.stringify({ displayName: user.name, message: text }));
     } catch {
       decision = 'unavailable';
     }

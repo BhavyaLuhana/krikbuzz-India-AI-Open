@@ -1,3 +1,4 @@
+import { safeDisplayName } from './names.js';
 import { Router } from 'express';
 import type { Pool, PoolClient } from 'pg';
 import { requireAuth } from './auth.js';
@@ -105,7 +106,7 @@ export async function leaderboard(pool: Pool): Promise<Array<{
      GROUP BY p.user_id, u.name
      ORDER BY points DESC, p.user_id ASC`,
   );
-  return result.rows;
+  return result.rows.map(row => ({ ...row, name: safeDisplayName(row.name) }));
 }
 
 export function predictions(pool: Pool, secret: string, reads?: Pick<MatchReads, 'leaderboard'>): Router {

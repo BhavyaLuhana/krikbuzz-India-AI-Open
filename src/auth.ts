@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import type { Pool } from 'pg';
+import { locallyBlocked, safeDisplayName } from './names.js';
 
 type User = {
   id: string;
@@ -37,7 +38,7 @@ function sessionResponse(user: User, jwtSecret: string) {
     subject: user.id,
     expiresIn: '24h',
   });
-  return { token, user };
+  return { token, user: { ...user, name: safeDisplayName(user.name) } };
 }
 
 export function authRouter(pool: Pool, jwtSecret: string): Router {
@@ -51,6 +52,11 @@ export function authRouter(pool: Pool, jwtSecret: string): Router {
 
     if (!credentials || name.length < 1 || name.length > 80) {
       res.status(400).json({ error: 'Invalid email, password or name' });
+      return;
+    }
+
+    if (locallyBlocked(name)) {
+      res.status(422).json({ error: 'Display name blocked' });
       return;
     }
 

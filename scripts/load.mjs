@@ -1,3 +1,4 @@
+import { epoch, observe, report } from './diagnostics.mjs';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -11,6 +12,19 @@ const sockets = new Set();
 const timeout = Math.max(60000, count * 15000);
 const deadline = performance.now() + timeout;
 let offset = 0;
+let stopObserving;
+async function calibrate(samples) {
+  let best = {offset:0, uncertainty:Infinity};
+  for (let i=0;i<samples;i++) {
+    const before = epoch();
+    const clock = await get('/api/time');
+    const after = epoch();
+    assert(Number.isFinite(clock.now), 'invalid server clock');
+    const uncertainty = (after-before)/2+1; // millisecond server timestamp resolution
+    if (uncertainty < best.uncertainty) best = {offset:clock.now-(before+after)/2,uncertainty};
+  }
+  return best;
+}
 async function get(path) {
   const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw Error(path + ': HTTP ' + response.status);
@@ -38,11 +52,12 @@ function connect(since) {
   const state = { ws, balls: [], error: null, closing: false };
   ws.on('message', raw => {
     try {
+      const received = epoch();
       const ball = JSON.parse(raw.toString());
       if (ball.type !== 'ball') return;
       assert.equal(ball.matchId, 'demo');
       assert(Number.isSafeInteger(ball.seq), 'invalid sequence');
-      state.balls.push({ ball, received: Date.now() });
+      state.balls.push({ ball, received });
     } catch (error) { state.error = error; }
   });
   ws.on('error', error => { state.error = error; });
@@ -103,25 +118,20 @@ async function verify(states, first, last) {
   return latency;
 }
 try {
-  let uncertainty = Infinity;
-  for (let i = 0; i < 7; i++) {
-    const before = Date.now();
-    const clock = await get('/api/time');
-    const after = Date.now();
-    assert(Number.isFinite(clock.now), 'invalid server clock');
-    if ((after - before) / 2 < uncertainty) {
-      uncertainty = (after - before) / 2;
-      offset = clock.now - (before + after) / 2;
-    }
-  }
-  console.log({ clockOffsetMs: offset, clockUncertaintyMs: uncertainty });
+  const startClock = await calibrate(7);
+  offset = startClock.offset;
+  const uncertainty = startClock.uncertainty;
+  console.log({clockOffsetMs:offset,clockUncertaintyMs:uncertainty});
   const initial = await snapshot();
   const live = Array.from({ length: 50 }, () => connect(initial));
   await ready(live);
   // Establish a shared interval after all sockets are open. Earlier replay is excluded.
+  stopObserving = observe(live);
   const boundary = await snapshot();
   const end = boundary + count;
   await waitThrough(live, end);
+  const observations = stopObserving();
+  stopObserving = undefined;
   for (const state of live) state.balls = state.balls.filter(x => x.ball.seq > boundary);
   const latencies = await verify(live, boundary + 1, end);
   latencies.sort((a, b) => a - b);
@@ -137,6 +147,19 @@ try {
     affectedSequences: [...new Set(late.map(entry => entry.ball.seq))],
     longestRecordedIntervalMs: times.length < 2 ? null : Math.max(...times.slice(1).map((t,i) => t-times[i])) });
   for (const state of live) close(state);
+  let broadcasts = [];
+  let clockStable = true;
+  try {
+    const data = await get('/api/time?diagnostics=1');
+    if (Array.isArray(data.broadcasts)) broadcasts = data.broadcasts;
+    const endClock = await calibrate(3);
+    const shift = endClock.offset-offset;
+    clockStable = Math.abs(shift) <= uncertainty+endClock.uncertainty;
+    console.log({clockShiftMs:shift,endUncertaintyMs:endClock.uncertainty,clockStable});
+  } catch (error) {
+    console.warn('Diagnostic sample unavailable:', error.message);
+  }
+  console.log('Delivery diagnostics',JSON.stringify(report(live,end,offset,uncertainty,broadcasts,observations),null,2));
 
   const cursor = await snapshot();
   const warm = Array.from({ length: 10 }, () => connect(cursor));
@@ -159,10 +182,14 @@ try {
   await verify(replay, resume + 1, replayEnd);
   console.log({ reconnectSockets: 10, skippedAtLeast: 3, replayEnd });
   for (const state of replay) close(state);
+  assert.equal(latencies.length,50*count,'missing live samples');
+  assert(clockStable,'clock calibration changed during run, repeat measurement');
+  assert(latencies.every(n=>n+uncertainty>=0),'clock calibration inconsistent');
   assert(latencies.every(n => n + uncertainty < 1000), 'latency reached 1 second');
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
 } finally {
+  stopObserving?.();
   for (const ws of sockets) ws.terminate();
 }

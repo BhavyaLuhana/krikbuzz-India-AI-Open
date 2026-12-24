@@ -13,6 +13,7 @@
     "migrate": "node dist/migrate.js",
     "seed": "node dist/seed.js",
     "test": "npm run build && node --test tests/*.test.mjs",
+    "test:resilience": "node scripts/load.mjs --resilience",
     "test:load": "node scripts/load.mjs"
   },
   "dependencies": {

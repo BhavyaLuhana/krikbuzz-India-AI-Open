@@ -4,13 +4,20 @@ import { performance } from 'node:perf_hooks';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import WebSocket from 'ws';
+import { getJson, waitForReady } from './load-http.mjs';
+import { retryDelay } from '../web/src/retry.mjs';
 
-const base = new URL(process.argv[2] ?? 'http://127.0.0.1:3000');
-const count = Number(process.argv[3] ?? 100);
+const args = process.argv.slice(2);
+const resilience = args[0] === '--resilience';
+if (resilience) args.shift();
+const run = Date.now().toString(36);
+let phase = 'live';
+const base = new URL(args[0] ?? 'http://127.0.0.1:3000');
+const count = Number(args[1] ?? (resilience ? 20 : 100));
 assert(Number.isSafeInteger(count) && count > 0, 'count must be a positive integer');
 const sockets = new Set();
 const timeout = Math.max(60000, count * 15000);
-const deadline = performance.now() + timeout;
+let deadline;
 let offset = 0;
 let stopObserving;
 async function calibrate(samples) {
@@ -25,11 +32,7 @@ async function calibrate(samples) {
   }
   return best;
 }
-async function get(path) {
-  const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(10000) });
-  if (!response.ok) throw Error(path + ': HTTP ' + response.status);
-  return response.json();
-}
+const get = path => getJson(base, path);
 async function snapshot() {
   const matches = await get('/api/matches');
   const match = matches.find(m => m.id === 'demo');
@@ -42,14 +45,17 @@ async function until(predicate, label) {
     await sleep(25);
   }
 }
-function connect(since) {
+function connect(since, client, balls = [], attempt = 0) {
+  const probe = [run, phase, client, attempt].join('-');
+  const started = performance.now();
   const url = new URL('/ws', base);
   url.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('matchId', 'demo');
   url.searchParams.set('since', String(since));
+  url.searchParams.set('probe', probe);
   const ws = new WebSocket(url);
   sockets.add(ws);
-  const state = { ws, balls: [], error: null, closing: false };
+  const state = { ws, client, balls, attempt, error: null, closing: false };
   ws.on('message', raw => {
     try {
       const received = epoch();
@@ -60,10 +66,20 @@ function connect(since) {
       state.balls.push({ ball, received });
     } catch (error) { state.error = error; }
   });
-  ws.on('error', error => { state.error = error; });
-  ws.on('close', () => {
+  ws.on('error', error => {
+    state.transportError = error.message;
+    // ws emits close after error. Keep both the transport error and close metadata.
+  });
+  ws.on('close', (code, reason) => {
     sockets.delete(ws);
-    if (!state.closing) state.error ??= Error('unexpected socket close');
+    if (state.closing || stopping) return;
+    const details = { at: new Date().toISOString(), probe, client, code, reason: reason.toString(),
+      since, lastSeq: balls.at(-1)?.ball.seq ?? since, durationMs: Math.round(performance.now()-started),
+      injected: !!state.injected, error: state.transportError };
+    if (resilience) {
+      console.warn('Disconnected', JSON.stringify(details));
+      state.retryAt = performance.now() + retryDelay(attempt);
+    } else state.error ??= Error('unexpected socket close ' + JSON.stringify(details));
   });
   return state;
 }
@@ -117,13 +133,57 @@ async function verify(states, first, last) {
   assert.equal(duplicates, 0, 'duplicate sequences');
   return latency;
 }
-try {
+async function recover() {
+  assert(count >= 6, 'resilience needs at least six deliveries');
+  phase = 'recover';
+  const initial = await snapshot();
+  const clients = Array.from({length:50}, (_,i) => connect(initial, i+1));
+  let retries = 0;
+  const through = (seq, hold = false) => until(() => {
+    check(clients);
+    for (const [i, state] of clients.entries()) {
+      if (hold && i < 10) continue;
+      if (state.retryAt <= performance.now()) {
+        assert(state.attempt < 5, 'retry limit for client ' + state.client);
+        const since = state.balls.at(-1)?.ball.seq ?? initial;
+        clients[i] = connect(since, state.client, state.balls, state.attempt+1);
+        retries++;
+      }
+    }
+    return clients.every((s,i) => (hold && i < 10) ||
+      (s.ws.readyState === WebSocket.OPEN && s.balls.at(-1)?.ball.seq >= seq));
+  }, 'recovery through ' + seq);
+  await through(initial+1);
+  const interrupted = clients.slice(0,10);
+  const boundary = Math.max(...interrupted.map(s => s.balls.at(-1).ball.seq));
+  for (const s of interrupted) {
+    s.injected = true;
+    s.ws.terminate();
+  }
+  await through(boundary+3, true);
+  const resume = performance.now();
+  // Stagger retries even when the forced outage lasted longer than the first delay.
+  for (const s of interrupted) if (s.retryAt <= resume) s.retryAt = resume + retryDelay(s.attempt);
+  const head = await snapshot();
+  await through(head);
+  const catchUpMs = Math.round(performance.now()-resume);
+  const end = Math.max(initial+count, head+1);
+  await through(end);
+  await verify(clients, initial+1, end);
+  check(clients);
+  assert(interrupted.every((s,i) => clients[i] !== s), 'interruption was not recovered');
+  assert(clients.every(s => s.ws.readyState === WebSocket.OPEN), 'disconnected during verification');
+  for (const s of clients) close(s);
+  console.log({clients:50, interrupted:10, recovered:10, retries, catchUpMs, end});
+}
+
+async function strict() {
   const startClock = await calibrate(7);
   offset = startClock.offset;
   const uncertainty = startClock.uncertainty;
   console.log({clockOffsetMs:offset,clockUncertaintyMs:uncertainty});
   const initial = await snapshot();
-  const live = Array.from({ length: 50 }, () => connect(initial));
+  const live = Array.from({ length: 50 }, (_, i) => connect(initial, i+1));
   await ready(live);
   // Establish a shared interval after all sockets are open. Earlier replay is excluded.
   stopObserving = observe(live);
@@ -146,6 +206,7 @@ try {
     state.balls.some(entry => late.includes(entry))).length,
     affectedSequences: [...new Set(late.map(entry => entry.ball.seq))],
     longestRecordedIntervalMs: times.length < 2 ? null : Math.max(...times.slice(1).map((t,i) => t-times[i])) });
+  check(live);
   for (const state of live) close(state);
   let broadcasts = [];
   let clockStable = true;
@@ -162,7 +223,8 @@ try {
   console.log('Delivery diagnostics',JSON.stringify(report(live,end,offset,uncertainty,broadcasts,observations),null,2));
 
   const cursor = await snapshot();
-  const warm = Array.from({ length: 10 }, () => connect(cursor));
+  phase = 'warm';
+  const warm = Array.from({ length: 10 }, (_, i) => connect(cursor, i+1));
   await ready(warm);
   await waitThrough(warm, cursor + 1);
   for (const state of warm) close(state);
@@ -174,22 +236,33 @@ try {
     await sleep(100);
     offlineHead = await snapshot();
   }
-  const replay = Array.from({ length: 10 }, () => connect(resume));
+  phase = 'replay';
+  const replay = Array.from({ length: 10 }, (_, i) => connect(resume, i+1));
   await ready(replay);
   const liveHead = await snapshot();
   const replayEnd = liveHead + 1;
   await waitThrough(replay, replayEnd);
   await verify(replay, resume + 1, replayEnd);
   console.log({ reconnectSockets: 10, skippedAtLeast: 3, replayEnd });
+  check(replay);
   for (const state of replay) close(state);
   assert.equal(latencies.length,50*count,'missing live samples');
   assert(clockStable,'clock calibration changed during run, repeat measurement');
   assert(latencies.every(n=>n+uncertainty>=0),'clock calibration inconsistent');
   assert(latencies.every(n => n + uncertainty < 1000), 'latency reached 1 second');
+}
+let stopping = false;
+try {
+  console.log('Checking /api/health (up to 90 seconds)...');
+  const startup = await waitForReady(base);
+  console.log('Server ready', startup);
+  deadline = performance.now() + timeout;
+  await (resilience ? recover() : strict());
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
 } finally {
+  stopping = true;
   stopObserving?.();
   for (const ws of sockets) ws.terminate();
 }

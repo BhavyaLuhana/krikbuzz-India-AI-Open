@@ -103,7 +103,7 @@ export function ask(pool:Pool) {
       case 'leader': {
         const top = Math.max(...totals.values());
         const names = [...totals.keys()].filter(n=>totals.get(n)===top);
-        return reply(names.join(' and ') + (names.length===1 ? ' leads' : ' are tied') + ' on ' + top + ' runs for ' + s.battingTeam + '.',balls.filter(b=>names.includes(b.batter) && (top===0 || b.batRuns>0)));
+        return reply(names.join(' and ') + (names.length===1 ? ' leads' : ' are tied') + ' on ' + top + (top===1 ? ' run for ' : ' runs for ') + s.battingTeam + '.',balls.filter(b=>names.includes(b.batter) && (top===0 || b.batRuns>0)));
       }
       case 'score': return reply(s.battingTeam+' are '+s.runs+'/'+s.wickets+' after '+s.overs+' overs.');
       case 'rate': return reply('Current run rate: '+s.runRate.toFixed(2)+' runs per over.');

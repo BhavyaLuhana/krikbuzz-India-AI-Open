@@ -4,6 +4,7 @@ import { createCommentator, lines } from './ai.js';
 
 // A bounded, single-consumer loop. A crash leaves the pending bit set for retry.
 export function startCommentary(pool:Pool, publish:(frame:object)=>void, hasAudience=()=>true) {
+  // No audience means no model spend. The factual fallback is still persisted.
   const commentary = createCommentator();
   let busy = false;
   let stopped = false;

@@ -26,7 +26,7 @@ button { font: inherit; cursor: pointer; }
 .kb-network i, .kb-live-indicator i, .kb-sequence-dot, .kb-tab-live i, .kb-tiny-dot { display: inline-block; width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #f1ba75; }
 .kb-network.live { background: #294537; color: #d8ffaf; }
 .kb-network.live i, .kb-sequence-dot.live, .kb-tab-live i, .kb-tiny-dot { background: #bafa78; }
-.kb-network.offline i { background: #f29c90; }
+.kb-network.offline i, .kb-network.error i { background: #f29c90; }
 .kb-page { max-width: 1240px; margin: 0 auto; padding: 26px 16px 0; }
 .kb-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
 .kb-breadcrumb, .kb-eyebrow { font-size: 10px; font-weight: 800; letter-spacing: 1.6px; color: #64776d; }
@@ -38,6 +38,8 @@ button { font: inherit; cursor: pointer; }
 .kb-format-badge > span:first-child { color: #379e83; font-size: 15px; }
 .kb-format-divider { height: 15px; width: 1px; background: #cbd7cf; }
 .kb-connection-note, .kb-history-note { background: #fff5dc; color: #715521; border: 1px solid #eeddb7; padding: 11px 15px; font-size: 13px; border-radius: 8px; margin-bottom: 12px; }
+.kb-connection-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #fff1ed; color: #802e26; border-color: #edc5bc; }
+.kb-connection-error button { border: 1px solid currentColor; border-radius: 6px; background: #fff; color: inherit; font-weight: 700; padding: 6px 12px; }
 .kb-hero { background: radial-gradient(ellipse at 10% 22%, #263d4b 0, transparent 65%), #101e30; border-radius: 20px; overflow: hidden; position: relative; color: white; box-shadow: 0 12px 28px #21382c16; }
 .kb-hero::before { content: ""; position: absolute; width: 330px; height: 330px; border: 1px solid #77aa9c16; border-radius: 50%; right: -120px; top: -160px; box-shadow: 0 0 0 34px #77aa9c0b, 0 0 0 69px #77aa9c09; pointer-events: none; }
 .kb-hero-top { position: relative; padding: 19px 20px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #ffffff13; }

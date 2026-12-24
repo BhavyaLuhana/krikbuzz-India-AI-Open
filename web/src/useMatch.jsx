@@ -30,6 +30,8 @@ export function useMatch() {
   }, [match.seq]);
   const reloadHistory = useRef(() => {});
   const retryHistory = useCallback(() => reloadHistory.current(), []);
+  const reconnect = useRef(() => {});
+  const retryConnection = useCallback(() => reconnect.current(), []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +41,7 @@ export function useMatch() {
     let cursor = 0;
     let score = null;
     let initialized = false;
+    let initialFailed = false;
     let socket = null;
     let timer = null;
     let heartbeat = null;
@@ -103,7 +106,8 @@ export function useMatch() {
         status('offline');
         return;
       }
-      status('reconnecting');
+      if (!initialized) initialFailed = true;
+      status(initialized ? 'reconnecting' : 'error');
       const delay = Math.min(30000, 750 * 2 ** Math.min(attempt++, 6));
       timer = setTimeout(() => {
         timer = null;
@@ -139,7 +143,7 @@ export function useMatch() {
     reloadHistory.current = loadHistory;
 
     async function repair() {
-      if (repairing || signal.aborted || !navigator.onLine || !socket) return;
+      if (repairing || signal.aborted || !navigator.onLine || socket?.readyState !== WebSocket.OPEN) return;
       repairing = true;
       const activeSocket = socket;
       try {
@@ -171,10 +175,11 @@ export function useMatch() {
       connecting = true;
       try {
         if (!initialized) {
-          status('connecting');
+          status(initialFailed ? 'error' : 'connecting');
           const matches = await json('/api/matches', signal);
           const snapshot = matches.find(match => match.id === MATCH);
-          if (!snapshot || !Number.isSafeInteger(snapshot.seq) || !snapshot.score) {
+          if (!snapshot || !Number.isSafeInteger(snapshot.seq) || snapshot.seq < 0 || !snapshot.score ||
+              (snapshot.recent != null && !Array.isArray(snapshot.recent))) {
             throw new Error('Match unavailable');
           }
           if (signal.aborted) return;
@@ -265,11 +270,17 @@ export function useMatch() {
       closeSocket();
       status('offline');
     }
-    function online() {
+    function retry() {
+      if (signal.aborted || connecting || socket || !navigator.onLine) return;
       clearTimeout(timer);
       timer = null;
       attempt = 0;
       connect();
+    }
+    reconnect.current = retry;
+
+    function online() {
+      retry();
       if (initialized) loadHistory();
     }
 
@@ -281,10 +292,11 @@ export function useMatch() {
       clearTimeout(timer);
       closeSocket();
       reloadHistory.current = () => {};
+      reconnect.current = () => {};
       window.removeEventListener('offline', offline);
       window.removeEventListener('online', online);
     };
   }, []);
 
-  return { ...match, retryHistory };
+  return { ...match, retryHistory, retryConnection };
 }

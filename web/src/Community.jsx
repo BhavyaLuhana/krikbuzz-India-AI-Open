@@ -269,6 +269,8 @@ function Chat({ resource, current, active }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const list = useRef(null);
+  const draftRevision = useRef(0);
+  const sending = useRef(false);
   const messages = resource.data ?? [];
   useEffect(() => {
     if (active && list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -276,21 +278,27 @@ function Chat({ resource, current, active }) {
   async function send(e) {
     e.preventDefault();
     if (!current) { login(); return; }
-    if (!draft.trim() || busy) return;
+    if (!draft.trim() || sending.current) return;
+    const submittedDraft = draft.trim();
+    const submittedRevision = draftRevision.current;
+    sending.current = true;
     setBusy(true); setError('');
     try {
-      const message = await request(API + '/chat', { body: { text: draft.trim() }, token: current.token });
+      const message = await request(API + '/chat', { body: { text: submittedDraft }, token: current.token });
       resource.update(previous => mergeMessages(previous, [message]));
-      setDraft('');
+      if (draftRevision.current === submittedRevision) setDraft('');
     } catch (failure) {
       setError(({ 422: 'This message was blocked. Please rephrase it.', 429: 'You are sending messages too quickly. Try again shortly.', 503: 'Chat moderation is unavailable. Please try again.' })[failure.status] ?? failure.message);
-    } finally { setBusy(false); }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   }
   return <div className="kb-tab-content"><div className="kb-chat-caption"><span className="kb-chat-dot"/> Match discussion <small>Keep it friendly.</small></div>
     <div className="kb-chat-list" ref={list} role="log" aria-label="Match messages" aria-live="polite"><Notice resource={resource}/>
       {messages.length ? messages.map(message => <article className="kb-message" key={message.id}><span className="kb-avatar" aria-hidden="true">{initials(message.name)}</span><div><div className="kb-message-meta"><strong>{message.name}</strong><time dateTime={message.createdAt}>{new Date(message.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time></div><p>{message.text}</p></div></article>) : !resource.loading && !resource.error && <p className="kb-notice">Start the conversation. What do you think of the match?</p>}
     </div>
-    <form className="kb-compose" onSubmit={send}><label htmlFor="kb-chat-input" className="kb-sr">Chat message</label><input id="kb-chat-input" placeholder="Share your thoughts…" maxLength={500} value={draft} onChange={e => setDraft(e.target.value)}/><button className="kb-send" aria-label={current ? 'Send message' : 'Sign in to chat'} disabled={busy || (current && !draft.trim())}>↑</button></form>
+    <form className="kb-compose" onSubmit={send}><label htmlFor="kb-chat-input" className="kb-sr">Chat message</label><input id="kb-chat-input" placeholder="Share your thoughts…" maxLength={500} value={draft} onChange={e => { draftRevision.current++; setDraft(e.target.value); }}/><button className="kb-send" aria-label={current ? 'Send message' : 'Sign in to chat'} disabled={busy || (current && !draft.trim())}>↑</button></form>
     {!current && <p className="kb-chat-login"><button className="kb-link" onClick={login}>Sign in</button> to join the conversation.</p>}
     {error && <p className="kb-error kb-notice" role="alert">{error}</p>}
   </div>;

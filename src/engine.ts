@@ -69,6 +69,17 @@ function inningsEnded(score: Score): boolean {
     (score.target !== null && score.runs >= score.target);
 }
 
+// Resolve the players for the next delivery from the committed post-ball positions.
+export function crease(score: Score, striker: number, nonStriker: number) {
+  if (inningsEnded(score)) return null;
+  const batting = (score.innings - 1) % 2;
+  return {
+    batter: teams[batting].players[striker],
+    partner: teams[batting].players[nonStriker],
+    bowler: teams[1 - batting].players[10 - Math.floor(score.legalBalls / 6)],
+  };
+}
+
 function startNextInnings(previous: Score): Score {
   const innings = previous.innings + 1;
   const batting = (innings - 1) % 2;
@@ -164,9 +175,7 @@ export async function advance(pool: Pool, force = false): Promise<Ball | null> {
     const delivery = deliveryFor(seq, freeHit);
     const legal = isLegal(delivery);
     const over = Math.floor(score.legalBalls / 6);
-    const batting = (score.innings - 1) % 2;
-    const batter = teams[batting].players[striker];
-    const bowler = teams[1 - batting].players[10 - over];
+    const { batter, bowler } = crease(score, striker, nonStriker)!;
     const updated = scoreBall(score, delivery);
 
     if (delivery.wicket) {

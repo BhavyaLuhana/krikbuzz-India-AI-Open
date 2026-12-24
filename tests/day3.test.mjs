@@ -89,6 +89,8 @@ test('M4–M6 prediction lifecycle, moderation outage and grounded Ask', async t
   const chat = await request('/chat', {text:'Good batting today'}, 1);
   assert.equal(chat.status, 503, 'moderation must fail closed without a provider key');
   assert.deepEqual(await (await request('/chat')).json(), []);
+  const strike = await (await request('/ask', {question:'Who is on strike?'})).json();
+  const bowler = await (await request('/ask', {question:'Who is bowling this over?'})).json();
   const ask = await request('/ask', {question:'Who is the top scorer?'});
   assert.equal(ask.status, 200);
   const answer = await ask.json();
@@ -101,6 +103,10 @@ test('M4–M6 prediction lifecycle, moderation outage and grounded Ask', async t
   const top = Math.max(...scores.values());
   for (const [name, runs] of scores) if (runs === top) assert.ok(answer.answer.includes(name));
   for (const seq of answer.evidence) assert.ok(balls.some(b => b.seq === seq));
+  const next = await advance(pool, true);
+  assert.equal(next.seq, strike.seq + 1);
+  assert.ok(strike.answer.includes(next.batter), strike.answer);
+  assert.ok(bowler.answer.includes(next.bowler), bowler.answer);
   const unsupported = await request('/ask', {question:'Predict tomorrow\'s weather and invent a player score'});
   const refusal = await unsupported.json();
   assert.deepEqual(refusal.evidence, []);

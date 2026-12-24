@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { retryDelay } from './retry.mjs';
 
 const MATCH = 'demo';
 const BALLS_URL = '/api/matches/demo/balls';
@@ -108,7 +109,7 @@ export function useMatch() {
       }
       if (!initialized) initialFailed = true;
       status(initialized ? 'reconnecting' : 'error');
-      const delay = Math.min(30000, 750 * 2 ** Math.min(attempt++, 6));
+      const delay = retryDelay(attempt++);
       timer = setTimeout(() => {
         timer = null;
         connect();
@@ -252,7 +253,10 @@ export function useMatch() {
           closeSocket();
           schedule();
         };
-        ws.onclose = () => {
+        ws.onclose = event => {
+          if (!signal.aborted) {
+            console.debug('WebSocket closed', { code: event.code, wasClean: event.wasClean });
+          }
           if (socket !== ws) return;
           closeSocket();
           schedule();

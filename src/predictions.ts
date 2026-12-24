@@ -3,6 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import { requireAuth } from './auth.js';
 import type { Ball, Score } from './engine.js';
 
+import type { MatchReads } from './reads.js';
+
 const buckets = ['0-5', '6-10', '11+'] as const;
 const oversPerInnings = 5;
 
@@ -35,9 +37,17 @@ function openTarget(score: Score, latest: Ball | null): Target {
   return { innings: latest.innings, over: latest.over + 1 };
 }
 
+export function completesOver(ball: Ball): boolean {
+  return ball.legal && ball.score.legalBalls === (ball.over + 1) * 6;
+}
+
+export function affectsLeaderboard(ball: Ball): boolean {
+  return completesOver(ball) || inningsEnded(ball.score);
+}
+
 export async function settle(client: PoolClient, ball: Ball): Promise<void> {
   const ended = inningsEnded(ball.score);
-  const completed = ball.legal && ball.score.legalBalls === (ball.over + 1) * 6;
+  const completed = completesOver(ball);
 
   if (completed) {
     const pending = await client.query<{ bucket: Bucket }>(
@@ -98,12 +108,12 @@ export async function leaderboard(pool: Pool): Promise<Array<{
   return result.rows;
 }
 
-export function predictions(pool: Pool, secret: string): Router {
+export function predictions(pool: Pool, secret: string, reads?: Pick<MatchReads, 'leaderboard'>): Router {
   const router = Router();
   const auth = requireAuth(pool, secret);
 
   router.get('/leaderboard', async (_req, res) => {
-    res.json(await leaderboard(pool));
+    res.json(await (reads ? reads.leaderboard() : leaderboard(pool)));
   });
 
   router.get('/predictions', auth, async (_req, res) => {

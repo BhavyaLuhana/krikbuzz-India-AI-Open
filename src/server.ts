@@ -1,3 +1,4 @@
+import { MatchReads } from './reads.js';
 import { startCommentary } from './commentary.js';
 import 'dotenv/config';
 import { createServer } from 'node:http';
@@ -27,9 +28,10 @@ pool.on('error', (error) => {
 });
 
 const initialHead = await head(pool);
-const server = createServer(createApp(pool, jwtSecret, () => hub.wake(), frame => hub.emit(frame)));
-const worker = startCommentary(pool, frame => hub.emit(frame), () => hub.hasAudience());
-const hub = attachHub(server, pool, initialHead, () => worker.wake());
+const reads = new MatchReads(pool);
+const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads));
+const worker = startCommentary(pool, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
+const hub = attachHub(server, pool, initialHead, () => worker.wake(), reads);
 worker.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
@@ -39,7 +41,7 @@ async function tick() {
   try {
     const ball = await advance(pool);
     if (ball) {
-      hub.wake();
+      hub.committed(ball);
       wait = 2490;
     }
   } catch (error) {

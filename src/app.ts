@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler } from 'express';
 import type { Pool } from 'pg';
 import { authRouter, requireAuth, requireAdmin } from './auth.js';
-import { snapshot, advance } from './engine.js';
+import type { MatchReads } from './reads.js';
+import { snapshot, advance, type Ball } from './engine.js';
 import { readPage, head, parseSince } from './history.js';
 
 const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
@@ -35,7 +36,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json({ error: message });
 };
 
-export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () => {}, publish: (frame:object)=>void = () => {}): express.Express {
+export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => void = () => {}, publish: (frame:object)=>void = () => {}, reads?: MatchReads): express.Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -50,10 +51,10 @@ export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () =
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/auth', authRouter(pool, jwtSecret));
 
-  app.use('/api/matches/demo', predictions(pool, jwtSecret), chat(pool, jwtSecret, publish), ask(pool));
+  app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish), ask(pool));
 
   app.get('/api/matches', async (_req, res) => {
-    res.json(await snapshot(pool));
+    res.json(await (reads ? reads.snapshot() : snapshot(pool)));
   });
 
   app.get('/api/matches/:id/balls', async (req, res) => {
@@ -107,8 +108,8 @@ export function createApp(pool: Pool, jwtSecret: string, wake: () => void = () =
       }
       const ball = await advance(pool, true);
       if (!ball) throw new Error('Forced simulation returned no ball');
+      wake(ball);
       res.status(200).json(ball);
-      wake();
     },
   );
 

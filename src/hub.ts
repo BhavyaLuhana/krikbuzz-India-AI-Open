@@ -1,9 +1,10 @@
-import { leaderboard } from './predictions.js';
+import { affectsLeaderboard, leaderboard } from './predictions.js';
 import type { Server } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { Pool } from 'pg';
 import { head, parseSince, readPage } from './history.js';
+import type { MatchReads } from './reads.js';
 import type { Ball } from './engine.js';
 
 type Frame = { seq: number, data: string };
@@ -77,7 +78,7 @@ class Fan {
   }
 }
 
-export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void) {
+export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void, reads?: MatchReads) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
   wss.on('connection', (socket, req) => {
@@ -105,6 +106,36 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
   let active = false;
   let requested = false;
   let stopped = false;
+  let boardVersion = 0;
+  function publishOrdered(ball: Ball) {
+    reads?.invalidateBall(ball);
+    const frame = encode(ball);
+    for (const fan of fans) fan.publish(frame);
+    // Compare server-side queueing with the end-to-end load report.
+    const lagMs = Date.now() - ball.recordedAt;
+    if (fans.size && lagMs >= 500) {
+      console.warn('Slow ball broadcast', {seq: ball.seq, lagMs, clients: fans.size});
+    }
+    published = ball.seq;
+    afterBall?.();
+    if (afterBall && fans.size && (ball.score.legalBalls <= 1 || affectsLeaderboard(ball))) {
+      const version = ++boardVersion;
+      void (reads?.leaderboard() ?? leaderboard(pool)).then(entries => {
+        if (!stopped && version === boardVersion) emit({type:'leaderboard',entries});
+      })
+        .catch(() => console.warn('Leaderboard refresh failed'));
+    }
+  }
+
+  // Only called with the result of advance() after COMMIT. On a gap the
+  // durable log supplies the missing prefix before this delivery can go live.
+  function committed(ball: Ball) {
+    if (stopped || ball.seq <= published) return;
+    if (ball.seq === published + 1) return publishOrdered(ball);
+    reads?.invalidateBall(ball);
+    void drain();
+  }
+
   async function drain() {
     requested = true;
     if (active || stopped) return;
@@ -114,22 +145,10 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
         requested = false;
         const batch = await readPage(pool, published, 2147483647);
         for (const ball of batch) {
+          // A direct commit may have overtaken this in-flight SELECT.
+          if (ball.seq <= published) continue;
           if (ball.seq !== published + 1) throw new Error('Missing committed delivery');
-          const frame = encode(ball);
-          for (const fan of fans) fan.publish(frame);
-          // Compare server-side queueing with the end-to-end load report.
-          const lagMs = Date.now() - ball.recordedAt;
-          if (fans.size && lagMs >= 500) {
-            console.warn('Slow ball broadcast', {seq: ball.seq, lagMs, clients: fans.size});
-          }
-          published = ball.seq;
-          afterBall?.();
-          if (afterBall && fans.size && (ball.score.legalBalls <= 1 ||
-            ball.legal && ball.score.legalBalls % 6 === 0 ||
-            ball.score.wickets === 10 || (ball.score.target !== null && ball.score.runs >= ball.score.target))) {
-            void leaderboard(pool).then(entries => emit({type:'leaderboard',entries}))
-              .catch(() => console.warn('Leaderboard refresh failed'));
-          }
+          publishOrdered(ball);
         }
         if (batch.length === 256) requested = true;
       }
@@ -150,7 +169,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
       }
     }
   }, 20000);
-  return {wake, emit, hasAudience: () => fans.size > 0, stop() {
+  return {committed, wake, emit, hasAudience: () => fans.size > 0, stop() {
     stopped = true;
     clearInterval(poll);
     clearInterval(heartbeat);

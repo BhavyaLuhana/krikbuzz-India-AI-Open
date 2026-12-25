@@ -1,3 +1,4 @@
+import { startSummaries } from './summaryWorker.js';
 import { pushConfig, wicketSender } from './push.js';
 import { MatchReads } from './reads.js';
 import { startCommentary } from './commentary.js';
@@ -38,14 +39,17 @@ const initialHead = await head(realtime);
 const reads = new MatchReads(pool);
 const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads, realtime));
 const worker = startCommentary(background, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
+const summaries = startSummaries(background, frame => hub.emit(frame), () => hub.hasAudience());
 const vapid = pushConfig();
 if (!vapid) console.warn('Wicket alerts disabled. Check VAPID settings.');
 const alerts = wicketSender(pool, vapid);
 const hub = attachHub(server, pool, initialHead, ball => {
+  summaries.onBall(ball);
   alerts.enqueue(ball);
   worker.wake();
 }, reads, realtime);
 worker.wake();
+summaries.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
 
@@ -75,6 +79,7 @@ async function shutdown(): Promise<void> {
   clearTimeout(timer);
   alerts.stop();
   worker.stop();
+  summaries.stop();
   hub.stop();
 
   try {

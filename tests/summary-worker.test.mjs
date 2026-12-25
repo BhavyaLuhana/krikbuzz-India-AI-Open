@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import { startSummaries } from '../dist/summaryWorker.js';
+import { GeminiBudget } from '../dist/quota.js';
+import { createApp } from '../dist/app.js';
+import { advance, inningsEnded } from '../dist/engine.js';
+
+test('summary budget is independent of commentary and reserves interactive capacity',()=>{
+  let now = 0;
+  const budget = new GeminiBudget({rpm:3,rpd:10,commentaryRpm:1,commentaryRpd:2,summaryRpd:2},()=>now);
+  assert.equal(budget.take('summary'),true);
+  assert.equal(budget.take('summary'),false);
+  assert.equal(budget.take('commentary'),true);
+  assert.equal(budget.take('ask'),true);
+  now += 60000;
+  assert.equal(budget.take('summary'),true);
+  now += 60000;
+  assert.equal(budget.take('summary'),false);
+  assert.equal(budget.take('moderation'),true);
+});
+
+test('recover a missed ending, persist before publish and replay via HTTP without a second event',async t=>{
+  const db = new PGlite();
+  const pool = {query:db.query.bind(db),connect:async()=>({query:db.query.bind(db),release(){}})};
+  for (let i=1;i<=8;i++) await db.exec(await readFile('db/00'+i+'.sql','utf8'));
+  const server = createApp(pool,'test-secret',()=>{}).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const url = 'http://127.0.0.1:'+server.address().port+'/api/matches/demo/summaries';
+  const events = [];
+  const worker = startSummaries(pool,frame=>events.push(frame),()=>false);
+  t.after(async()=>{ worker.stop(); server.close(); await db.close(); });
+  const first = await advance(pool,true);
+  worker.onBall(first);
+  assert.deepEqual(await (await fetch(url)).json(),{summaries:[]});
+  let ball = first;
+  while (!inningsEnded(ball.score)) ball = await advance(pool,true);
+  await advance(pool,true);
+  worker.wake();
+  worker.onBall(ball);
+  for(let i=0;i<100 && !events.length;i++) await delay(10);
+  assert.equal(events.length,1);
+  const [event] = events;
+  assert.equal(event.type,'summary');
+  assert.equal(event.seq,ball.seq);
+  assert.equal(event.summary.source,'fallback');
+  assert.equal(event.summary.innings,1);
+  assert.equal(event.summary.highlights.length,3);
+  assert.deepEqual(await (await fetch(url)).json(),{summaries:[event.summary]});
+  assert.equal(events.length,1);
+});

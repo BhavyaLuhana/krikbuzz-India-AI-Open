@@ -36,3 +36,29 @@ self.addEventListener('fetch', event => {
     return await cache.match(url.pathname) ?? fetch(request);
   })());
 });
+
+// A first visit after the upgrade may still be controlled by the offline-only worker.
+self.addEventListener('message', event => {
+  if (event.data === 'wicket-support') event.ports[0]?.postMessage('ready');
+});
+
+self.addEventListener('push', event => {
+  let data;
+  try { data = event.data?.json(); } catch { return; }
+  if (data?.type !== 'wicket' || !Number.isSafeInteger(data.seq) || data.seq < 1 ||
+      typeof data.title !== 'string' || typeof data.body !== 'string') return;
+  event.waitUntil(self.registration.showNotification(data.title, {
+    body: data.body, icon: '/icon-192.png', tag: 'wicket-' + data.seq
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({type:'window', includeUncontrolled:true});
+    const home = self.location.origin + '/';
+    const tab = tabs.find(client => client.url.split(/[?#]/)[0] === home);
+    if (tab) return tab.focus();
+    return self.clients.openWindow('/');
+  })());
+});

@@ -1,8 +1,10 @@
 .kb-community .kb-voice {
   margin-top: 12px;
   display: grid;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--kb-line);
 }
 
 .kb-voice-toolbar {
@@ -21,10 +23,10 @@
   max-width: 100%;
   min-height: 44px;
   padding: 7px 10px;
-  border: 1px solid #dcd3fc;
-  border-radius: 10px;
-  background: var(--kb-lavender);
-  color: var(--kb-purple-hover);
+  border: 1px solid var(--kb-line);
+  border-radius: 8px;
+  background: var(--kb-wash);
+  color: var(--kb-forest);
   font-size: 12px;
   font-weight: 750;
   line-height: 1.35;
@@ -32,30 +34,31 @@
 }
 
 .kb-community :is(.kb-voice-mic, .kb-voice-read):not(:disabled):hover {
-  border-color: var(--kb-purple);
-  background: #e9e2ff;
+  border-color: var(--kb-forest);
+  background: #eee7d8;
 }
 
 .kb-community :is(.kb-voice-mic[data-listening="true"], .kb-voice-read[data-speaking="true"]) {
-  background: var(--kb-purple);
+  background: var(--kb-red);
   color: #fff;
-  border-color: var(--kb-purple);
+  border-color: var(--kb-red);
 }
 
 .kb-community :is(.kb-voice-mic[data-listening="true"], .kb-voice-read[data-speaking="true"]):not(:disabled):hover {
-  background: var(--kb-purple-hover);
+  background: var(--kb-red-hover);
+  border-color: var(--kb-red-hover);
 }
 
 .kb-community .kb-voice-locale {
-  flex: 1 1 auto;
+  flex: 1 1 130px;
   min-width: 0;
   max-width: 100%;
   min-height: 44px;
   padding: 7px 8px;
   color: var(--kb-ink);
   border: 1px solid var(--kb-line);
-  border-radius: 10px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--kb-paper);
   font: inherit;
   font-size: 12px;
   font-weight: 650;
@@ -80,7 +83,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--kb-purple);
+  accent-color: var(--kb-red);
   cursor: inherit;
 }
 
@@ -93,7 +96,7 @@
 .kb-community .kb-voice-status {
   display: grid;
   gap: 3px;
-  color: var(--kb-purple-hover);
+  color: var(--kb-red-hover);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.45;
@@ -106,7 +109,7 @@
 
 .kb-voice-message {
   color: var(--kb-ink);
-  background: #f4f1ff;
+  background: var(--kb-wash);
   border-radius: 7px;
   padding: 6px 8px;
 }
@@ -130,7 +133,7 @@
   width: 3px;
   height: 15px;
   border-radius: 3px;
-  background: currentColor;
+  background: var(--kb-ivory);
   transform: scaleY(.35);
   animation: kb-voice-wave .8s ease-in-out infinite alternate;
 }

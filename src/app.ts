@@ -1,3 +1,4 @@
+import { pushRouter, pushConfig } from './push.js';
 import { ask } from './ask.js';
 import { predictions } from './predictions.js';
 import { chat } from './chat.js';
@@ -65,6 +66,7 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
   });
 
   app.use(express.json({ limit: '100kb' }));
+  app.use('/api/push', pushRouter(pool, jwtSecret, pushConfig()));
   app.use('/api/auth', authRouter(pool, jwtSecret));
 
   app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish), ask(pool));

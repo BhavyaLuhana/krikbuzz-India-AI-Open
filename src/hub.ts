@@ -89,7 +89,7 @@ class Fan {
   }
 }
 
-export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: () => void, reads?: MatchReads, publisher: Pool = pool) {
+export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: (ball: Ball) => void, reads?: MatchReads, publisher: Pool = pool) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
   let nextId = 0;
@@ -146,7 +146,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
       console.warn('Slow ball broadcast', {seq: ball.seq, lagMs, clients: fans.size});
     }
     published = ball.seq;
-    afterBall?.();
+    afterBall?.(ball);
     if (afterBall && fans.size && (ball.score.legalBalls <= 1 || affectsLeaderboard(ball))) {
       const version = ++boardVersion;
       void (reads?.leaderboard() ?? leaderboard(pool)).then(entries => {

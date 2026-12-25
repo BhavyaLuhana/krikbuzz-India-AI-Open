@@ -1,3 +1,4 @@
+import { pushConfig, wicketSender } from './push.js';
 import { MatchReads } from './reads.js';
 import { startCommentary } from './commentary.js';
 import 'dotenv/config';
@@ -37,7 +38,13 @@ const initialHead = await head(realtime);
 const reads = new MatchReads(pool);
 const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads, realtime));
 const worker = startCommentary(background, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
-const hub = attachHub(server, pool, initialHead, () => worker.wake(), reads, realtime);
+const vapid = pushConfig();
+if (!vapid) console.warn('Wicket alerts disabled. Check VAPID settings.');
+const alerts = wicketSender(pool, vapid);
+const hub = attachHub(server, pool, initialHead, ball => {
+  alerts.enqueue(ball);
+  worker.wake();
+}, reads, realtime);
 worker.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
@@ -66,6 +73,7 @@ async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   clearTimeout(timer);
+  alerts.stop();
   worker.stop();
   hub.stop();
 

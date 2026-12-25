@@ -140,3 +140,11 @@ This is best-effort delivery. To avoid delaying live scores, the in-memory queue
 The Ask panel feature-detects standard and prefixed speech recognition separately from speech synthesis. The microphone starts from an explicit action. Interim results update a draft, and stopping allows time for a final result. The hook discards late callbacks from obsolete sessions. Editing, leaving the panel, opening sign-in or hiding the page cancels speech. A request generation check prevents an old response from starting audio after cancellation.
 
 Only explicit submission sends a question to the existing POST /api/matches/demo/ask handler. The backend retains its intent checks, recorded delivery evidence and refusal behavior. Playback uses the returned answer, expanding score notation for pronunciation without recalculating statistics. No application audio storage or separate voice model is involved.
+
+## Ask language and evidence checks
+
+1. The route accepts at most 240 characters. askLanguage.ts normalizes English contractions, whitespace, voice punctuation and polite phrasing. It applies known aliases and corrects at most two additional words when a single insertion, deletion or adjacent swap identifies exactly one cricket term.
+2. askIntent.ts matches the whole question against 19 supported intents. For unmatched wording, one topic must fit both a signal and an allowed vocabulary. Only then can Gemini confirm the topic. Missing, mismatched or free-form output causes a refusal. Names, predictions and extra instructions outside this vocabulary are rejected before classification.
+3. askAnswers.ts reads the current innings and post-delivery positions from one PostgreSQL statement. It checks sequence continuity and the match head. The selected calculation renders the answer and evidence locally. A chase requires a recorded target. Required rate uses six times runs needed divided by remaining legal balls and is unavailable after play ends.
+
+The provider cannot supply database queries, names or scores. The voice and text paths share this logic. See tests/ask-language.test.mjs and tests/ask-db.test.mjs for adversarial input, outage handling and reproducible innings fixtures.

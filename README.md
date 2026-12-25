@@ -229,3 +229,9 @@ An opt-in lasts 15 minutes on this device. The match loops, so another window re
 Open Ask Krikbuzz over HTTPS or localhost. Choose English (India), English (US) or English (UK). Press **Start voice input**, allow microphone access and ask “Who is on strike?” Wait for recognition to end or select **Stop listening**. Edit the transcript and press the send arrow or Enter. Typing during recognition takes over the draft. Questions are limited to 240 characters.
 
 Use **Read aloud** on an answer or opt into **Auto-read answers** before submitting. The installed voices determine the accent. If either speech feature is unavailable, typed questions and written answers still work. Browser speech services may process audio remotely and require connectivity. Krikbuzz receives the submitted text only. No new environment settings or API keys are required.
+
+## Asking about the live innings
+
+Typing and dictating use the same Ask endpoint. It understands 19 question types about the current innings. Try “Who is at the other end?”, “Which team is batting?”, “How many runs this over?”, “How fast are they scoring?” or “How many balls are left?”. During a live chase, try “What is the required run rate?”. The over total includes extras. The balls remaining count uses only legal deliveries.
+
+Common questions and minor spelling mistakes work without a Gemini call. Other supported phrasings can use Gemini for classification. Questions about the future, previous matches, unknown players, unsupported statistics and combined topics can receive a refusal. Ask one statistic at a time. Each response includes the delivery sequence for its snapshot and supporting delivery numbers.

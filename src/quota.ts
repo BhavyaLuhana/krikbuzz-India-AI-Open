@@ -1,5 +1,5 @@
-export type Feature = 'moderation' | 'ask' | 'commentary';
-type Limits = { rpm:number; rpd:number; commentaryRpm:number; commentaryRpd:number };
+export type Feature = 'moderation' | 'ask' | 'commentary' | 'summary';
+type Limits = { rpm:number; rpd:number; commentaryRpm:number; summaryRpd?:number; commentaryRpd:number };
 const minute = 60_000;
 const day = 1440 * minute;
 
@@ -15,7 +15,7 @@ function limit(key:string, fallback:number):number {
 
 // A single service process shares one budget. Only provider attempts consume it.
 export class GeminiBudget {
-  private history: {at:number; background:boolean}[] = [];
+  private history: {at:number; feature:Feature}[] = [];
   private pausedUntil = 0;
   private lastBackground = -Infinity;
 
@@ -29,25 +29,26 @@ export class GeminiBudget {
     const now = this.now();
     if (now < this.pausedUntil) return false;
     const {rpm,rpd,commentaryRpm,commentaryRpd} = this.limits;
-    const background = feature === 'commentary';
-    if (background && (!commentaryRpm || !commentaryRpd ||
+    const background = feature === 'commentary' || feature === 'summary';
+    if (feature === 'commentary' && (!commentaryRpm || !commentaryRpd ||
       now-this.lastBackground < minute/commentaryRpm)) return false;
     while (this.history.length && this.history[0].at <= now-day) this.history.shift();
     if (this.history.length >= rpd - Number(background)) return false;
     let recent = 0, backgroundToday = 0, backgroundRecent = 0;
     for (const entry of this.history) {
-      if (entry.background) backgroundToday++;
+      if (entry.feature === feature) backgroundToday++;
       if (entry.at > now-minute) {
         recent++;
-        if (entry.background) backgroundRecent++;
+        if (entry.feature === feature) backgroundRecent++;
       }
     }
     if (recent >= rpm - Number(background)) return false;
-    if (background) {
+    if (feature === 'summary' && (backgroundRecent || backgroundToday >= (this.limits.summaryRpd ?? 30))) return false;
+    if (feature === 'commentary') {
       if (backgroundToday >= commentaryRpd || backgroundRecent >= commentaryRpm) return false;
       this.lastBackground = now;
     }
-    this.history.push({at:now,background});
+    this.history.push({at:now,feature});
     return true;
   }
 }
@@ -57,6 +58,7 @@ export function sharedBudget() {
   // Read configuration lazily, after dotenv has loaded.
   return budget ??= new GeminiBudget({
     rpm:limit('GEMINI_RPM',10), rpd:limit('GEMINI_RPD',200),
+    summaryRpd:limit('GEMINI_SUMMARY_RPD',30),
     commentaryRpm:limit('GEMINI_COMMENTARY_RPM',2), commentaryRpd:limit('GEMINI_COMMENTARY_RPD',50)
   }, () => Date.now());
 }

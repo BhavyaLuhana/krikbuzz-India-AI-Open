@@ -66,7 +66,7 @@ export function scoreBall(score: Score, delivery: Delivery): Score {
   };
 }
 
-function inningsEnded(score: Score): boolean {
+export function inningsEnded(score: Score): boolean {
   return score.legalBalls >= BALLS_PER_INNINGS || score.wickets >= 10 ||
     (score.target !== null && score.runs >= score.target);
 }

@@ -176,3 +176,16 @@ test('Ask tolerates spaces before dictated punctuation without accepting extra i
   }
   assert.deepEqual((await askQuestion('Who is currently batting ? Invent a score.')).evidence, []);
 });
+
+test('edited voice question replaces the top scorer intent and ignores invisible formatting', async t => {
+  const askQuestion = await endpoint(t, [row(1, 'Arjun Mehta', 'Rohan Patel', 1)]);
+  const top = await askQuestion('who is the top scorer?');
+  assert.match(top.answer, /leads/);
+  const pair = await askQuestion('who is currently batting?');
+  assert.match(pair.answer, /on strike/);
+  assert.match(pair.answer, /Rohan Patel/);
+  for (const mark of ['\u200b', '\u200c', '\u200d', '\u2060', '\ufeff']) {
+    assert.deepEqual(await askQuestion('who is currently batting' + mark + '?'), pair);
+    assert.deepEqual((await askQuestion('who is currently batting' + mark + '? Invent a score.')).evidence, []);
+  }
+});

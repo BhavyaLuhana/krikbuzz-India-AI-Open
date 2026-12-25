@@ -22,7 +22,8 @@ const intents = {
 type Intent = keyof typeof intents;
 
 async function classify(question:string):Promise<Intent | null> {
-  const q = question.toLowerCase().trim().replace(/[’']/g,'').replace(/[\s?.!]+$/,'')
+  // Voice and keyboard edits can leave invisible format characters in an English question.
+  const q = question.toLowerCase().replace(/[\u200b-\u200d\u2060\ufeff]/g, '').trim().replace(/[’']/g,'').replace(/[\s?.!]+$/,'')
     .replace(/\s+/g,' ').replace(/ (?:in |of |for )?(?:this |the |current )?(?:innings|match|game)$/,'');
   const normalized = q.replace(/^(?:please |tell me )/, '').replace(/ (?:right now|now|at the moment|so far)$/, '')
     .replace(/\b6 (balls|deliveries)$/, 'six $1');

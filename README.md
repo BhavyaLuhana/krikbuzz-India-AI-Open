@@ -49,6 +49,7 @@ Open [the match centre](http://localhost:3000). The simulator resumes from the l
 | JWT_SECRET | Long random signing secret |
 | GEMINI_API_KEY | Server-side Gemini key |
 | GEMINI_MODEL | Available Gemini model ID |
+| GEMINI_SUMMARY_RPD | Shared daily cap for G2 innings recap requests; default 30 |
 | SEED_FAN_PASSWORD | Local/test seed password |
 | SEED_ADMIN_PASSWORD | Local/test seed password |
 | PORT | Render-provided HTTP port |
@@ -72,7 +73,9 @@ All protected HTTP routes use `Authorization: Bearer <token>`. JSON bodies use t
 | `POST /api/auth/login` | {email,password} → {token,user} |
 | `GET /api/matches` | Match list |
 | `GET /api/matches/:id/balls?since=<seq>` | {"balls":[...]} strictly after seq |
+| `GET /api/matches/demo/summaries` | {"summaries":[Summary,...]} latest two completed innings, descending |
 | `WS /ws?matchId=<id>&since=<seq>` | {"type":"ball","seq":1,...} |
+| WebSocket summary event | {"type":"summary","seq":30,"summary":Summary} |
 | `POST /api/matches/:id/predictions` | {innings,over,bucket} |
 | `GET /api/matches/:id/leaderboard` | Ranked prediction scores |
 | `POST /api/matches/:id/chat` | {text} |
@@ -80,6 +83,14 @@ All protected HTTP routes use `Authorization: Bearer <token>`. JSON bodies use t
 | `POST /api/matches/:id/simulate` | Admin only |
 
 Buckets are `0-5`, `6-10`, `11+`. Chat and prediction submission require authentication. The demo match ID is `demo`.
+
+### G2 · AI innings recap
+
+Open **AI innings recap** above the live feed. The latest two completed innings each show the final score, a supporting statistic, the target or match result, and three highlights. The source badge identifies Gemini selections and local fallback recaps.
+
+Keep the match open until 30 legal balls, ten wickets or a successful chase. Expand the panel and compare its highlights with the deliveries. Refresh to confirm the same recap returns from PostgreSQL. The public summaries endpoint lists the newest innings first. Each highlight includes a delivery sequence, or a null sequence for an aggregate fact when a chase ends in fewer than three deliveries.
+
+Gemini selects a supporting fact and three delivery IDs. The server checks the selection and builds the text from stored scores. With no viewers, invalid output or unavailable quota, a local ranking selects the highlights. Recaps share the global Gemini budget and allow one request per minute and 30 per rolling day by default.
 
 ## Deployment
 

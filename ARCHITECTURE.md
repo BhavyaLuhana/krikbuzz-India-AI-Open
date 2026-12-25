@@ -33,6 +33,7 @@ flowchart LR
   Q --> G[Gemini]
   Q --> D
   Q -->|commentary event| H
+  Q -->|innings summary event| H
   S -->|grounded Ask and moderation| G
 ```
 
@@ -69,6 +70,12 @@ Derive runs from bat runs plus extras. Wides and no-balls do not increment legal
 Use zero-based over numbers and one-based innings. Accept predictions only for the next unstarted over. Lock the match row in the prediction transaction to serialize against the first delivery, including an illegal delivery. Score the completed over using all its runs including extras. Buckets are ordered 0-5, 6-10, 11+. Award 10 for exact, 3 for adjacent, otherwise 0. Update only unscored predictions in the completion transaction. Sum points for the current two-innings game, break ties by user ID and publish a leaderboard event after settlement. Expose the open target in every snapshot and ball. During an over accept picks for the following scheduled over. Between overs keep that target until its first delivery. Void unfinished overs on early innings end. Display index 4 as “Over 5”.
 
 ## AI and chat
+
+### G2 innings recap
+
+After broadcasting the delivery that ends an innings, the hub wakes a background worker. The worker compares the match head with the newest saved recap and reads missing innings through the balls_innings index. Startup runs the same check asynchronously. First installation backfills up to two completed innings. A unique key on match and innings prevents duplicate inserts. Only a successful insert emits a summary frame with the terminal ball sequence. Reconnecting clients merge the latest two persisted summaries with live events by innings.
+
+The worker verifies sequence continuity and recomputes runs, wickets and legal balls. For a live audience Gemini picks a supporting fact and three distinct delivery IDs from that innings. The server renders text from recorded facts. Invalid selections, idle matches and unavailable quota use a local ranking of the final ball, wickets and runs. Short chases use aggregate facts for any empty slots. Summary calls have a five-second timeout, a separate circuit breaker and a cap of one per minute and GEMINI_SUMMARY_RPD per rolling day within the shared budget.
 
 Broadcast each committed ball before waking the commentary worker. It reads pending rows in sequence order. When fans are watching and budget allows, Gemini composes a fresh line using an opener, outcome and optional score or milestone derived from that delivery alone. The server enumerates valid combinations and accepts only an exact match. No generated line is reused for a different delivery. Commentary has a four-second deadline and skips requests for deliveries already over five seconds old. During budget limits, cooldown or provider outages the worker can reuse only the indices of verified phrasing, with all facts recalculated from the new delivery. Invalid compositions and idle matches use factual templates. Persist gemini, gemini-cache or template as the source before emitting the separate commentary frame keyed by seq. The conditional update prevents duplicate completion and pending rows survive restart.
 

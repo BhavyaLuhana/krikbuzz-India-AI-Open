@@ -2,6 +2,7 @@ import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMatch } from './useMatch.jsx';
 import { Community, Account } from './Community.jsx';
+import { InstallApp, useOfflineCard } from './Pwa.jsx';
 import './styles.css';
 
 const teams = {
@@ -95,7 +96,7 @@ function Hero({ score, balls, status }) {
     needed !== null ? batting + ' need ' + needed + (needed===1?' run':' runs') + ' from ' + remaining + (remaining===1?' ball':' balls') :
     batting + ' are setting the target';
   const previous = balls.filter(b=>b.innings === score?.innings-1).at(-1)?.score;
-  return <section className="kb-hero" aria-label="Current match score">
+  return <section className="kb-hero" aria-label={status==='live'?'Current match score':'Last received match score'}>
     <div className="arena">
       <div className="match-info"><span className={'signal '+status}><i/>{statusText[status]}</span>
         <span>{score ? 'Match '+gameNumber(score.innings) : 'Demo'} · 5 overs</span>
@@ -193,10 +194,12 @@ function Scorecard({ score, balls, history, retryHistory }) {
 }
 
 function App() {
-  const { score, seq, balls, status, history, retryHistory, retryConnection } = useMatch();
+  const liveMatch = useMatch();
+  const { score, seq, balls, status, history, retryHistory, retryConnection,
+    savedAt, offline, ready, failed } = useOfflineCard(liveMatch);
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState('all');
-  const [tab, setTab] = useState('feed');
+  const [tab, setTab] = useState(() => navigator.onLine ? 'feed' : 'scorecard');
   const [announce, setAnnounce] = useState(false);
   const [destination, setDestination] = useState({id:'match',serial:0});
   const innings = useMemo(() => {
@@ -224,19 +227,26 @@ function App() {
   return <div className="kb-app">
     <a className="skip" href="#coverage" onClick={()=>go("match")}>Skip to match coverage</a>
     <header className="kb-site-header"><div className="kb-header-inner"><Brand/>
-      <Navigation active={destination.id} go={go}/><Account/>
+      {offline ? <span className="saved-label">Match centre</span> : <><Navigation active={destination.id} go={go}/><Account/></>}
     </div></header>
     <main id="match" tabIndex={-1} className="kb-page">
       <div className="kb-sr" role="status">{statusText[status]}</div>
-      {status!=='live' && <div className="kb-connection-note" role="status">
-        {status==='offline'?'Offline. Reconnecting when your connection returns.':status==='syncing'?'Checking for missed deliveries…':score?'Restoring the live connection. Showing the last received score.':status==='error'?'Unable to load the match. Retrying automatically.':'Connecting to the live feed…'}
-        {status==='error' && <button type="button" onClick={retryConnection}>Retry</button>}
+      {offline ? <div className="offline-note" role="status">
+        <div><strong>{status==='offline'?'Offline':status==='error'?'Connection unavailable':'Connecting'}</strong>
+          {savedAt ? <span>Scorecard saved <time dateTime={new Date(savedAt).toISOString()}>{new Date(savedAt).toLocaleString()}</time></span>
+            : <span>{score?'Showing the last received score.':'No scorecard saved yet. Connect to load the match.'}</span>}
+          <small>Predictions, Ask and chat resume when connected.</small>
+        </div>
+        {status==='error' && <button onClick={retryConnection}>Retry</button>}
+      </div> : status!=='live' && <div className="kb-connection-note" role="status">
+        {status==='syncing'?'Checking for missed deliveries…':score?'Restoring the live connection. Showing the last received score.':'Connecting to the live feed…'}
       </div>}
       <div className="kb-sr" aria-live={announce ? 'polite' : 'off'} aria-atomic="true">
         {score && score.battingTeam + ', ' + score.runs + ' runs for ' + score.wickets + ' wickets after ' + score.legalBalls + ' legal balls.'}
       </div>
+      {(!offline || score) && <>
       <Hero score={score} balls={balls} status={status}/>
-      <div className="kb-content-grid" data-section={destination.id}>
+      <div className={offline?'kb-content-grid saved-view':'kb-content-grid'} data-section={offline?'match':destination.id}>
         <section id="coverage" className="kb-feed-zone" tabIndex={-1} aria-label="Match coverage">
           <div className="kb-view-tabs">
             {['feed','scorecard'].map(id=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>
@@ -252,9 +262,10 @@ function App() {
           {history==='partial' && <div className="kb-history-note">Some deliveries are unavailable. <button onClick={retryHistory}>Retry history</button></div>}
           {tab==='feed' ? <Feed balls={viewedBalls} filter={filter} onFilter={setFilter}/> : <Scorecard score={viewedScore} balls={viewedBalls} history={history} retryHistory={retryHistory}/>}
         </section>
-        <Community score={score} seq={seq} status={status} destination={destination} onTab={id=>go(id,false)}/>
+        {liveMatch.score && <Community score={score} seq={seq} status={status} destination={destination} onTab={id=>go(id,false)}/>}
       </div>
-      <footer className="kb-footer"><span>Demo match · 5-over cricket</span><button aria-pressed={announce} onClick={()=>setAnnounce(!announce)}>Screen reader updates · {announce?'On':'Off'}</button><button onClick={()=>go('match')}>Back to top ↑</button></footer>
+      </>}
+      <footer className="kb-footer"><InstallApp/>{!offline && (ready ? <span className="saved-label">✓ Scorecard available offline</span> : failed && <span>Offline saving unavailable</span>)}<span>Demo match · 5-over cricket</span><button aria-pressed={announce} onClick={()=>setAnnounce(!announce)}>Screen reader updates · {announce?'On':'Off'}</button><button onClick={()=>go('match')}>Back to top ↑</button></footer>
     </main>
   </div>;
 }

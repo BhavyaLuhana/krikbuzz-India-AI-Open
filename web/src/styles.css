@@ -198,3 +198,13 @@ button{transition:color .15s,background-color .15s}
  .kb-delivery h3{line-height:1.45}
 }
 @media(max-width:365px){.bat-icon{display:none}}
+
+.saved-view{grid-template-columns:minmax(0,840px);justify-content:center}
+.saved-view .kb-community{display:none}
+.saved-label{font-size:13px;font-weight:700}
+.kb-footer .saved-label{color:#21624d}
+.kb-footer .install-app,.offline-note button{padding:11px 16px;background:var(--purple);color:#fff;border-radius:20px;font-weight:700;font-size:14px}
+.offline-note{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eae6ff;color:#32236d;border:1px solid #d5ccff;border-radius:16px;margin-bottom:16px;padding:16px 20px;font-size:14px}
+.offline-note strong{margin-right:12px}
+.offline-note small{display:block;margin-top:5px;font-size:13px}
+@media(max-width:700px){.offline-note{padding:12px;font-size:13px}.offline-note strong{display:block;margin-bottom:4px}.offline-note small{font-size:12px}}

@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "push:keys": "node scripts/push-keys.mjs",
     "setup": "node scripts/setup-env.mjs",
     "dev": "tsx watch src/server.ts",
     "build": "tsc && vite build web && node scripts/build-worker.mjs",
@@ -26,6 +27,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "web-push": "^4.0.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {
@@ -35,6 +37,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

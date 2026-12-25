@@ -4,6 +4,7 @@ import { useMatch } from './useMatch.jsx';
 import { WicketAlerts } from './WicketAlerts.jsx';
 import { Community, Account, useSession } from './Community.jsx';
 import { InstallApp, useOfflineCard } from './Pwa.jsx';
+import { InningsRecap } from './InningsRecap.jsx';
 import './styles.css';
 
 const teams = {
@@ -261,6 +262,8 @@ function App() {
               {innings.length ? innings.map(([id,s])=><option key={id} value={id}>{teams[s.battingTeam]?.short} · Inn {inningNumber(id)}{id===score?.innings && status==='live'?' (live)':''}</option>) : <option>Innings</option>}</select>
             </label>
           </div>
+          <InningsRecap summaries={liveMatch.summaries} status={liveMatch.summaryStatus}
+            offline={offline} retry={liveMatch.retrySummaries} announce={announce}/>
           {!watchingLive && <button className="kb-back-live" onClick={()=>{setSelected(null);setFilter('all');}}>Return to current innings ↗</button>}
           {history==='partial' && <div className="kb-history-note">Some deliveries are unavailable. <button onClick={retryHistory}>Retry history</button></div>}
           {tab==='feed' ? <Feed balls={viewedBalls} filter={filter} onFilter={setFilter}/> : <Scorecard score={viewedScore} balls={viewedBalls} history={history} retryHistory={retryHistory}/>}

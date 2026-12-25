@@ -3,7 +3,8 @@ import { retryDelay } from './retry.mjs';
 
 const MATCH = 'demo';
 const BALLS_URL = '/api/matches/demo/balls';
-const initial = { score: null, seq: 0, balls: [], status: 'connecting', history: 'loading' };
+const SUMMARIES_URL = '/api/matches/demo/summaries';
+const initial = { summaries: [], summaryStatus: 'loading', score: null, seq: 0, balls: [], status: 'connecting', history: 'loading' };
 
 async function json(url, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache: 'no-store' });
@@ -14,6 +15,28 @@ async function json(url, signal) {
 function isBall(ball) {
   return ball?.type === 'ball' && ball.matchId === MATCH &&
     Number.isSafeInteger(ball.seq) && ball.seq > 0 && ball.score;
+}
+
+function isSummary(summary) {
+  return Number.isSafeInteger(summary?.innings) && summary.innings > 0 &&
+    Number.isSafeInteger(summary.seq) && summary.seq > 0 &&
+    typeof summary.team === 'string' && typeof summary.summary === 'string' &&
+    ['gemini', 'fallback'].includes(summary.source) &&
+    Array.isArray(summary.highlights) && summary.highlights.length === 3 &&
+    summary.highlights.every(highlight => highlight && typeof highlight.text === 'string' &&
+      (highlight.seq === null || (Number.isSafeInteger(highlight.seq) && highlight.seq > 0)));
+}
+
+// Merge snapshots with live frames so a delayed GET cannot evict a newer recap.
+function mergeSummaries(current, incoming, live = false) {
+  const byInnings = new Map(current.map(summary => [summary.innings, summary]));
+  for (const summary of incoming) {
+    const existing = byInnings.get(summary.innings);
+    if (!existing || summary.seq > existing.seq || (live && summary.seq === existing.seq)) {
+      byInnings.set(summary.innings, summary);
+    }
+  }
+  return [...byInnings.values()].sort((a, b) => b.innings - a.innings).slice(0, 2);
 }
 
 export function useMatch() {
@@ -31,6 +54,8 @@ export function useMatch() {
   }, [match.seq]);
   const reloadHistory = useRef(() => {});
   const retryHistory = useCallback(() => reloadHistory.current(), []);
+  const reloadSummaries = useRef(() => {});
+  const retrySummaries = useCallback(() => reloadSummaries.current(), []);
   const reconnect = useRef(() => {});
   const retryConnection = useCallback(() => reconnect.current(), []);
 
@@ -50,6 +75,36 @@ export function useMatch() {
     let connecting = false;
     let repairing = false;
     let historyGeneration = 0;
+    let summaryRequest = null;
+
+    function cancelSummaries() {
+      summaryRequest?.abort();
+      summaryRequest = null;
+    }
+
+    async function loadSummaries() {
+      if (signal.aborted || !navigator.onLine) return;
+      cancelSummaries();
+      const request = new AbortController();
+      summaryRequest = request;
+      setMatch(previous => ({ ...previous, summaryStatus: 'loading' }));
+      try {
+        const result = await json(SUMMARIES_URL, request.signal);
+        if (signal.aborted || summaryRequest !== request || !navigator.onLine) return;
+        if (!Array.isArray(result.summaries) || !result.summaries.every(isSummary)) {
+          throw new Error('Invalid summaries');
+        }
+        setMatch(previous => ({ ...previous,
+          summaries: mergeSummaries(previous.summaries, result.summaries), summaryStatus: 'ready' }));
+      } catch {
+        if (!signal.aborted && summaryRequest === request && navigator.onLine) {
+          setMatch(previous => ({ ...previous, summaryStatus: 'error' }));
+        }
+      } finally {
+        if (summaryRequest === request) summaryRequest = null;
+      }
+    }
+    reloadSummaries.current = loadSummaries;
     const game = innings => Math.ceil(innings / 2);
 
     const status = value => {
@@ -213,6 +268,7 @@ export function useMatch() {
           if (signal.aborted || socket !== ws) return;
           clearTimeout(heartbeat);
           status('syncing');
+          loadSummaries();
           repair();
         };
         ws.onmessage = event => {
@@ -220,6 +276,10 @@ export function useMatch() {
           try {
             const ball = JSON.parse(event.data);
             if (ball.type !== 'ball') {
+              if (ball.type === 'summary' && isSummary(ball.summary)) {
+                setMatch(previous => ({ ...previous,
+                  summaries: mergeSummaries(previous.summaries, [ball.summary], true) }));
+              }
               if (ball.type === 'commentary') {
                 const existing = archive.get(ball.seq) ?? pending.get(ball.seq);
                 if (existing) {
@@ -269,6 +329,8 @@ export function useMatch() {
     }
 
     function offline() {
+      cancelSummaries();
+      setMatch(previous => ({ ...previous, summaryStatus: 'offline' }));
       clearTimeout(timer);
       timer = null;
       closeSocket();
@@ -284,15 +346,20 @@ export function useMatch() {
     reconnect.current = retry;
 
     function online() {
+      loadSummaries();
       retry();
       if (initialized) loadHistory();
     }
 
     window.addEventListener('offline', offline);
     window.addEventListener('online', online);
+    if (navigator.onLine) loadSummaries();
+    else setMatch(previous => ({ ...previous, summaryStatus: 'offline' }));
     connect();
     return () => {
       controller.abort();
+      cancelSummaries();
+      reloadSummaries.current = () => {};
       clearTimeout(timer);
       closeSocket();
       reloadHistory.current = () => {};
@@ -302,5 +369,5 @@ export function useMatch() {
     };
   }, []);
 
-  return { ...match, retryHistory, retryConnection };
+  return { ...match, retryHistory, retryConnection, retrySummaries };
 }

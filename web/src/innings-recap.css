@@ -1,0 +1,78 @@
+/* Compact disclosure keeps live coverage in view until the fan opens a recap. */
+.kb-recap {
+  margin: 14px 24px 0;
+  border: 1px solid #ded7fb;
+  border-radius: 14px;
+  background: #faf9ff;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.kb-recap-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 13px;
+  min-height: 60px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 13px;
+}
+.kb-recap-toggle::-webkit-details-marker { display: none; }
+.kb-recap-toggle:focus-visible {
+  outline: 3px solid #9275ff;
+  outline-offset: 2px;
+}
+.kb-recap-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  border-radius: 10px;
+  background: #ebe5ff;
+  color: #5334ba;
+}
+.kb-recap-label { display: grid; gap: 2px; min-width: 0; }
+.kb-recap-title { font-weight: 800; font-size: 14px; }
+.kb-recap-description { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.kb-recap-latest {
+  margin-left: auto;
+  color: #59449a;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: right;
+}
+.kb-recap-chevron { flex: 0 0 18px; margin-left: auto; color: #6344c5; }
+.kb-recap-latest + .kb-recap-chevron { margin-left: 0; }
+.kb-recap details[open] .kb-recap-chevron { transform: rotate(180deg); }
+.kb-recap-body { display: grid; gap: 10px; padding: 0 12px 12px; }
+.kb-recap-notice { color: #545572; font-size: 13px; line-height: 1.6; padding: 4px 2px; }
+.kb-recap-notice button { color: #5334ba; font-weight: 750; text-decoration: underline; min-height: 44px; }
+.kb-recap-card {
+  background: white;
+  border: 1px solid #e7e2f5;
+  border-radius: 11px;
+  padding: 15px;
+  min-width: 0;
+}
+.kb-recap-card-heading { display: flex; align-items: start; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.kb-recap-meta { color: var(--muted); font-size: 12px; font-weight: 650; margin-bottom: 3px; }
+.kb-recap-card h3 { font-size: 17px; letter-spacing: -.3px; }
+.kb-recap-source { font-size: 11px; font-weight: 750; color: #5334ba; background: #f0ebff; padding: 5px 9px; border-radius: 20px; }
+.kb-recap-copy { margin-top: 10px; font-size: 14px; color: #38364d; line-height: 1.65; }
+.kb-recap-card h4 { margin: 15px 0 8px; font-size: 13px; }
+.kb-recap-highlights { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.kb-recap-highlights li { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.55; color: #49475f; }
+.kb-recap-highlight-number { display: grid; place-items: center; flex: 0 0 22px; height: 22px; border-radius: 50%; background: #eeebfb; color: #5334ba; font-size: 11px; font-weight: 800; }
+@media (max-width: 1120px) {
+  .kb-recap { margin-inline: 16px; }
+}
+@media (max-width: 700px) {
+  .kb-recap { margin: 10px 10px 0; }
+  .kb-recap-toggle { padding: 9px; gap: 8px; }
+  .kb-recap-latest { max-width: 34%; font-size: 11px; }
+  .kb-recap-card { padding: 12px; }
+}
+@media (max-width: 365px) {
+  .kb-recap-latest { display: none; }
+}

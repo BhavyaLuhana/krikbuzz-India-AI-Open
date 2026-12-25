@@ -22,7 +22,7 @@ const intents = {
 type Intent = keyof typeof intents;
 
 async function classify(question:string):Promise<Intent | null> {
-  const q = question.toLowerCase().trim().replace(/[’']/g,'').replace(/[?.!]+$/,'')
+  const q = question.toLowerCase().trim().replace(/[’']/g,'').replace(/[\s?.!]+$/,'')
     .replace(/\s+/g,' ').replace(/ (?:in |of |for )?(?:this |the |current )?(?:innings|match|game)$/,'');
   const normalized = q.replace(/^(?:please |tell me )/, '').replace(/ (?:right now|now|at the moment|so far)$/, '')
     .replace(/\b6 (balls|deliveries)$/, 'six $1');

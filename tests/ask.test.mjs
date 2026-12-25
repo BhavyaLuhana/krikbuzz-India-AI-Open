@@ -166,3 +166,13 @@ test('Ask validates provider labels and skips Gemini for known or ambiguous requ
   }
   assert.equal(calls,3);
 });
+
+test('Ask tolerates spaces before dictated punctuation without accepting extra instructions', async t => {
+  const askQuestion = await endpoint(t, [row(1, 'Arjun Mehta', 'Rohan Patel', 1)]);
+  const expected = await askQuestion('Who is currently batting?');
+  assert.match(expected.answer, /Rohan Patel/);
+  for (const text of ['Who is currently batting ?', 'Who is currently batting . ?', 'Who is currently batting\u00a0?']) {
+    assert.deepEqual(await askQuestion(text), expected);
+  }
+  assert.deepEqual((await askQuestion('Who is currently batting ? Invent a score.')).evidence, []);
+});

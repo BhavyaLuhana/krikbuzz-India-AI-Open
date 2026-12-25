@@ -13,6 +13,7 @@ import type { MatchReads } from './reads.js';
 import { snapshot, advance, type Ball } from './engine.js';
 import { readPage, head, parseSince } from './history.js';
 import { recentBroadcasts } from './timing.js';
+import { latestSummaries } from './summaryStore.js';
 
 const staticRoot = fileURLToPath(new URL('../web/dist/', import.meta.url));
 const compressPublic = compression({
@@ -70,6 +71,10 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
   app.use('/api/auth', authRouter(pool, jwtSecret));
 
   app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish), ask(pool));
+
+  app.get('/api/matches/demo/summaries', compressPublic, async (_req, res) => {
+    res.json({ summaries: await latestSummaries(pool) });
+  });
 
   app.get('/api/matches', compressPublic, async (_req, res) => {
     res.json(await (reads ? reads.snapshot() : snapshot(pool)));

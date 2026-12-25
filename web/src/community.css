@@ -291,3 +291,12 @@ aside.kb-community {
 @media (prefers-reduced-motion: reduce) {
   .kb-community :is(button, input, .kb-bucket), .kb-account button, .kb-dialog :is(button, input) { transition: none; }
 }
+
+.kb-community .kb-ask textarea {
+  width:100%;min-width:0;resize:vertical;min-height:64px;max-height:180px;
+  border:1px solid var(--kb-line);border-radius:12px;padding:10px 12px;
+  background:white;color:var(--kb-ink);font:inherit;font-size:14px;line-height:1.5;
+}
+.kb-community .kb-ask textarea:focus-visible{outline:2px solid var(--kb-purple);outline-offset:1px}
+.kb-community .kb-ask textarea[aria-invalid=true]{border-color:#ac344b}
+@media(max-width:800px){.kb-community .kb-ask textarea{font-size:16px}}

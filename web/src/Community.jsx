@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import './community.css';
+import { useVoice } from './useVoice.jsx';
+import { VoiceControls, ReadAnswer } from './VoiceControls.jsx';
 
 const API = '/api/matches/demo';
 const KEY = 'krikbuzz.session';
@@ -103,7 +105,7 @@ export function Account() {
     finally { setBusy(false); }
   }
   return <div className="kb-account">
-    {current ? <div className="kb-account-user"><span className="kb-account-avatar">{initials(current.user.name)}</span><span className="kb-account-name" title={current.user.name}>{current.user.name}</span><button className="kb-account-out" onClick={() => saveSession(null)}>Sign out</button></div> : <button className="kb-account-trigger" onClick={show}><Icon name="user" size={17}/> Sign in</button>}
+    {current ? <div className="kb-account-user"><span className="kb-account-avatar">{initials(current.user.name)}</span><span className="kb-account-name" title={current.user.name}>{current.user.name}</span><button className="kb-account-out" onClick={() => saveSession(null)}>Sign out</button></div> : <button className="kb-account-trigger" onClick={login}><Icon name="user" size={17}/> Sign in</button>}
     <dialog ref={dialog} className="kb-dialog" aria-labelledby={heading} onCancel={e => { if (busy) e.preventDefault(); }} onClose={() => {
       setPassword('');
       if (focus.current?.isConnected) focus.current.focus();
@@ -232,40 +234,59 @@ const ASK_SUGGESTIONS = [
   'What is the current score?',
 ];
 
-function Ask({ seq }) {
+function Ask({ seq, active, navigation }) {
   const inputId = useId();
   const suggestionsId = useId();
+  const input = useRef(null);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  function edit(text) {
+    setQuestion(text);
+    setError('');
+    setAnswer(null);
+  }
+  const voice = useVoice({input, active, navigation, onTranscript:edit});
+  const recording = voice.listening || voice.finishing;
+  const tooLong = question.length > 240;
+  const locked = busy || recording;
   async function ask(value) {
-    if (!value.trim() || busy) return;
-    setQuestion(value); setBusy(true); setError(''); setAnswer(null);
-    try { setAnswer(await request(API + '/ask', { body: { question: value.trim() } })); }
-    catch (failure) { setError(failure.message); }
+    if (locked || !value.trim() || value.length > 240) return;
+    const readIfEnabled = voice.prepareAnswer();
+    edit(value);
+    setBusy(true);
+    try {
+      const result = await request(API + '/ask', { body: { question: value.trim() } });
+      setAnswer(result);
+      readIfEnabled(result.answer);
+    } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
   return <div className="kb-tab-content kb-ask">
-    <div className="kb-ask-intro"><span className="kb-ask-mark"><Icon name="spark" size={21}/></span><div><h3>Ask the match</h3><p>Get answers based on recorded match deliveries.</p></div></div>
-    <h4 className="kb-kicker kb-suggestion-heading" id={suggestionsId}>Suggested questions</h4>
-    <div className="kb-suggestions" role="group" aria-labelledby={suggestionsId}>
-      {ASK_SUGGESTIONS.map(value => (
-        <button type="button" key={value} aria-disabled={busy} onClick={() => ask(value)}>
-          {value}<span><Icon name="external" size={15}/></span>
-        </button>
-      ))}
-    </div>
+    <div className="kb-ask-intro"><span className="kb-ask-mark"><Icon name="spark" size={21}/></span><div><h3>Ask the match</h3><p>Answers come from recorded deliveries.</p></div></div>
+    <VoiceControls voice={voice} busy={busy}/>
     <form className="kb-compose" onSubmit={e => { e.preventDefault(); ask(question); }}>
       <label className="kb-sr" htmlFor={inputId}>Ask a question</label>
-      <input id={inputId} placeholder="Ask about this match…" value={question} maxLength={240} onChange={e => setQuestion(e.target.value)}/>
-      <button className="kb-send" aria-label="Ask question" aria-disabled={busy} disabled={!busy && !question.trim()}><Icon name="send" size={19}/></button>
+      <textarea ref={input} rows={2} id={inputId} placeholder="Ask about this match…" value={question}
+        readOnly={busy} aria-invalid={tooLong} aria-describedby={tooLong?inputId+'-limit':undefined}
+        onChange={e=>{ voice.cancel(); edit(e.target.value); }}
+        onKeyDown={e=>{
+          if (e.key === 'Escape' && recording) voice.cancel();
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            ask(question);
+          }
+        }}/>
+      <button className="kb-send" aria-label="Ask question" title="Send question" disabled={locked || tooLong || !question.trim()}><Icon name="send" size={19}/></button>
     </form>
-    <div className="kb-sr" role="status">{busy ? 'Checking match data…' : answer ? 'Match answer. ' + answer.answer : ''}</div>
+    {tooLong && <p id={inputId+'-limit'} className="kb-error" role="alert">{question.length}/240 characters. Shorten the question to send it.</p>}
+    <div className="kb-sr" role="status">{busy ? 'Checking match data…' : answer && !voice.autoRead ? 'Match answer. ' + answer.answer : ''}</div>
     {busy && <p className="kb-notice" aria-hidden="true">Checking match data…</p>}
     {answer && <article className="kb-answer">
       <div className="kb-kicker kb-answer-heading"><Icon name="spark" size={15}/> MATCH ANSWER</div>
       <p>{answer.answer}</p>
+      <ReadAnswer voice={voice} text={answer.answer}/>
       <div className="kb-evidence">Through delivery #{answer.seq}{seq > answer.seq && ' · Earlier snapshot'}</div>
       {answer.evidence?.length > 0 && <details>
         <summary>{answer.evidence.length} supporting {answer.evidence.length === 1 ? 'delivery' : 'deliveries'}</summary>
@@ -273,6 +294,14 @@ function Ask({ seq }) {
       </details>}
     </article>}
     {error && <p className="kb-error kb-notice" role="alert">{error}</p>}
+    <h4 className="kb-kicker kb-suggestion-heading" id={suggestionsId}>Suggested questions</h4>
+    <div className="kb-suggestions" role="group" aria-labelledby={suggestionsId}>
+      {ASK_SUGGESTIONS.map(value => (
+        <button type="button" key={value} aria-disabled={locked} onClick={() => ask(value)}>
+          {value}<span><Icon name="external" size={15}/></span>
+        </button>
+      ))}
+    </div>
   </div>;
 }
 function mergeMessages(before, incoming) {
@@ -379,7 +408,7 @@ export function Community({ score, seq, status, destination, onTab }) {
         <button ref={askTab} id={id + '-ask-tab'} role="tab" aria-controls={id + '-ask-panel'} aria-selected={tab === 'ask'} tabIndex={tab === 'ask' ? 0 : -1} onClick={() => changeTab('ask')}><Icon name="spark" size={18}/> Ask Krikbuzz</button>
         <button ref={chatTab} id={id + '-chat-tab'} role="tab" aria-controls={id + '-chat-panel'} aria-selected={tab === 'chat'} tabIndex={tab === 'chat' ? 0 : -1} onClick={() => changeTab('chat')}><Icon name="chat" size={18}/> Fan chat</button>
       </div>
-      <div role="tabpanel" id={id + '-ask-panel'} aria-labelledby={id + '-ask-tab'} hidden={tab !== 'ask'}><Ask seq={seq}/></div>
+      <div role="tabpanel" id={id + '-ask-panel'} aria-labelledby={id + '-ask-tab'} hidden={tab !== 'ask'}><Ask seq={seq} active={tab==='ask' && status!=='offline'} navigation={destination?.serial}/></div>
       <div role="tabpanel" id={id + '-chat-panel'} aria-labelledby={id + '-chat-tab'} hidden={tab !== 'chat'}><Chat resource={chat} current={current} active={tab === 'chat'}/></div>
     </section>
     <Leaderboard resource={leaderboard} current={current}/>

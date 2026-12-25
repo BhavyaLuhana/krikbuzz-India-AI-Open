@@ -205,3 +205,13 @@ In the previous Render run, 52 out of 5,000 arrivals exceeded the safe limit acr
 Run `npm run test:resilience -- http://localhost:3000 20` against a running server. It connects 50 clients, interrupts 10, and checks that they recover missed balls using `since` while simulation continues. Recovery is reported separately from the strict `test:load` criteria above. Reconnects use equal jitter from half to the full exponential delay, capped at 30 seconds. The server drops silent connections after two unanswered pings spaced 20 seconds apart. Search Render logs for WebSocket closed and the probe ID from the test. Code 1006 means no close frame was received. It cannot identify the cause by itself.
 
 Both load commands allow up to 90 seconds for the initial GET /api/health to return a JSON status of "ok". Startup time is reported separately and excluded from the test clock. Later HTTP requests have a 10-second limit including body reads and are never retried. Timeout messages identify the endpoint, elapsed time and request limit. The strict live delivery limit remains below one second.
+
+## Install and verify the offline scorecard
+
+Run `npm run build` and serve the production build with `npm start` on localhost or HTTPS. The build generates `web/dist/sw.js` using the current Vite filenames. Use a regular browser profile and open the match online first. Wait for “Scorecard available offline” in the footer. Use Install Krikbuzz when offered or the browser's install or Add to Home Screen action.
+
+1. Let a match enter its second innings. Close the tab, switch off the network and reopen the home page.
+2. Check the offline label and saved time. Switch innings and compare the batting, bowling, runs by over and ball feed with the last online view.
+3. Reconnect. The open page resumes via its existing sequence cursor. A fresh launch fetches a new snapshot and current match history before resuming live play.
+
+Only one public game is retained. Clearing site storage, eviction, or blocking storage can remove the saved scorecard. No predictions, chat or Ask requests are queued offline.

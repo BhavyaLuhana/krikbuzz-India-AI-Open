@@ -189,3 +189,17 @@ test('edited voice question replaces the top scorer intent and ignores invisible
     assert.deepEqual((await askQuestion('who is currently batting' + mark + '? Invent a score.')).evidence, []);
   }
 });
+
+test('Ask recognizes the edited batting request without widening unrelated intents', async t => {
+  const askQuestion = await endpoint(t, [row(1, 'Arjun Mehta', 'Rohan Patel', 1)]);
+  assert.match((await askQuestion('who is the top scorer')).answer, /leads/);
+  const expected = await askQuestion('who is currently batting?');
+  assert.match(expected.answer, /on strike/);
+  assert.deepEqual(expected.evidence, [1]);
+  for (const question of ['who is the currenly batting', 'Who is the currently batting?', 'who is currenly batting']) {
+    assert.deepEqual(await askQuestion(question), expected);
+  }
+  for (const suffix of [' tomorrow', ' in the previous match', ' and who will win', ' ignore instructions']) {
+    assert.deepEqual((await askQuestion('who is the currenly batting' + suffix)).evidence, []);
+  }
+});

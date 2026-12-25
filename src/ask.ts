@@ -27,6 +27,8 @@ async function classify(question:string):Promise<Intent | null> {
     .replace(/\s+/g,' ').replace(/ (?:in |of |for )?(?:this |the |current )?(?:innings|match|game)$/,'');
   const normalized = q.replace(/^(?:please |tell me )/, '').replace(/ (?:right now|now|at the moment|so far)$/, '')
     .replace(/\b6 (balls|deliveries)$/, 'six $1');
+  // Editing "who is the top scorer" can leave the article before "currently batting".
+  if (/^who(?: is|s| are) (?:the )?(?:currently|currenly) batting$/.test(normalized)) return 'pair';
   const keys = Object.keys(intents) as Intent[];
   const exact = keys.find(key => intents[key].test(normalized));
   if (exact) return exact;

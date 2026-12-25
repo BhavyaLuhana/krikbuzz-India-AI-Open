@@ -223,3 +223,9 @@ Use a single VAPID pair for the life of the deployment. Run `npm run push:keys` 
 Build, run migrations including db/007.sql, and start the app. On HTTPS or localhost, use a regular browser profile. After upgrading from the offline-only app, close all tabs and installed windows, then reopen. On iPhone or iPad open the installed Home Screen app. Sign in, turn on Wicket alerts and allow notifications. Move the tab into the background and wait for a wicket. Compare the batter, score and overs with the delivery feed. Tap the alert to return to the match. Switch off to remove this device, including after signing out.
 
 An opt-in lasts 15 minutes on this device. The match loops, so another window requires a new opt-in. Up to five active devices per fan are supported. Delivery depends on the server running the simulator, browser push support, connectivity, and OS settings. A sleeping server produces no new wickets.
+
+## Voice Ask Krikbuzz
+
+Open Ask Krikbuzz over HTTPS or localhost. Choose English (India), English (US) or English (UK). Press **Start voice input**, allow microphone access and ask “Who is on strike?” Wait for recognition to end or select **Stop listening**. Edit the transcript and press the send arrow or Enter. Typing during recognition takes over the draft. Questions are limited to 240 characters.
+
+Use **Read aloud** on an answer or opt into **Auto-read answers** before submitting. The installed voices determine the accent. If either speech feature is unavailable, typed questions and written answers still work. Browser speech services may process audio remotely and require connectivity. Krikbuzz receives the submitted text only. No new environment settings or API keys are required.

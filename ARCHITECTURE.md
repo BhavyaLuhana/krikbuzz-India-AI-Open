@@ -134,3 +134,9 @@ The browser requests permission only on a fan's action. GET /api/push/config exp
 The ordered publisher enqueues committed wickets after socket fan-out. Client replay bypasses the queue. A background task claims subscriptions with a lower delivery sequence using an atomic UPDATE. Each device starts at the current match head. Four concurrent sends use Web Push encryption, VAPID and a short TTL. Permanent 404/410 responses remove the affected subscription. Renewal changes the row ID to protect it from cleanup for a previous send.
 
 This is best-effort delivery. To avoid delaying live scores, the in-memory queue holds at most 12 wickets and discards stale events after 30 seconds. A restart or provider failure may lose a notification. The app does not retry claimed notifications. Match history remains authoritative.
+
+## Voice input and readout
+
+The Ask panel feature-detects standard and prefixed speech recognition separately from speech synthesis. The microphone starts from an explicit action. Interim results update a draft, and stopping allows time for a final result. The hook discards late callbacks from obsolete sessions. Editing, leaving the panel, opening sign-in or hiding the page cancels speech. A request generation check prevents an old response from starting audio after cancellation.
+
+Only explicit submission sends a question to the existing POST /api/matches/demo/ask handler. The backend retains its intent checks, recorded delivery evidence and refusal behavior. Playback uses the returned answer, expanding score notation for pronunciation without recalculating statistics. No application audio storage or separate voice model is involved.

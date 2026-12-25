@@ -4,6 +4,12 @@ A live five-over match between Mumbai Waves and Delhi Falcons. The score, ball f
 
 **Feature status** · Health, authentication, simulator, scorecard, history and WebSocket replay implemented. Pick the next over, compare scores, chat with fans and ask questions about the current innings. [Architecture](ARCHITECTURE.md) · [Decision log](DECISIONS.md)
 
+## Explore the match
+
+Drag or tap the red ball to spin it. With keyboard focus on the ball, use the left and right arrows to rotate it or Home to reset. Fours, sixes and wickets trigger short animations. The system's reduced motion setting turns off automatic motion.
+
+Select any delivery marker in **This over** or **Ball by ball** to explore the innings. Move the slider or use the arrow buttons to review earlier scores. The explorer holds a snapshot while the live feed continues. Close with Escape or the close button. Scrolling past the main score moves it into the header. The bell opens wicket alerts.
+
 ## Stack
 
 Express and ws share one Node HTTP server. PostgreSQL stores deliveries and the latest snapshot. Vite builds the React client into web/dist for Express to serve.
@@ -231,7 +237,7 @@ Only one public game is retained. Clearing site storage, eviction, or blocking s
 
 Use a single VAPID pair for the life of the deployment. Run `npm run push:keys` locally once. It appends missing credentials to the ignored .env file and leaves an existing pair alone. Configure VAPID_SUBJECT (public HTTPS contact URL or mailto address), VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server. Never expose the private key in Vite variables or commit .env. Missing or mismatched settings disable push without interrupting the match.
 
-Build, run migrations including db/007.sql, and start the app. On HTTPS or localhost, use a regular browser profile. After upgrading from the offline-only app, close all tabs and installed windows, then reopen. On iPhone or iPad open the installed Home Screen app. Sign in, turn on Wicket alerts and allow notifications. Move the tab into the background and wait for a wicket. Compare the batter, score and overs with the delivery feed. Tap the alert to return to the match. Switch off to remove this device, including after signing out.
+Build, run migrations including db/007.sql, and start the app. On HTTPS or localhost, use a regular browser profile. After upgrading from the offline-only app, close all tabs and installed windows, then reopen. On iPhone or iPad open the installed Home Screen app. Sign in, open the header bell, turn on Wicket alerts and allow notifications. Move the tab into the background and wait for a wicket. Compare the batter, score and overs with the delivery feed. Tap the alert to return to the match. Switch off to remove this device, including after signing out.
 
 An opt-in lasts 15 minutes on this device. The match loops, so another window requires a new opt-in. Up to five active devices per fan are supported. Delivery depends on the server running the simulator, browser push support, connectivity, and OS settings. A sleeping server produces no new wickets.
 

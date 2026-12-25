@@ -128,6 +128,12 @@ The circuit breaker checks capacity before the shared budget admits a request. A
 
 The plain time endpoint is unchanged. GET /api/time?diagnostics=1 adds a bounded history of timing and audience counts without messages, tokens or client identifiers. Match on both sequence and recordedAt. The test calibrates a monotonic client clock against server time before and after the live sample, correlates late arrivals with sampled ping/pong and client timer stalls, and distinguishes local enqueue timing from subsequent delays. Report missing measurements as null.
 
+## Match presentation
+
+React commits the score from the ordered feed before starting delivery effects. Only a consecutive sequence while live can trigger a celebration. The delivery explorer takes a snapshot of the selected innings without touching the replay cursor.
+
+The Red Seam uses a WebGL 2 fragment shader to shade a sphere with procedural stitching, leather and a foil stamp. Rotation runs on demand, stops offscreen and respects reduced motion. Canvas resolution is capped at 840 pixels per side. A locally cached WebP rendering remains interactive in 2D if the graphics context is missing or lost.
+
 ## Offline scorecard
 
 The build fingerprints the public shell and worker source together. The service worker installs the shell as a single cache population, keeps the previous worker active while its clients remain open, and removes only older Krikbuzz shell caches on activation. Home navigation tries the network for three seconds before using the cached page. Generated assets are served from the versioned cache. API calls and WebSockets bypass it.

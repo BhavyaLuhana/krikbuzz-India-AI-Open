@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useMatch } from './useMatch.jsx';
-import { Community, Account } from './Community.jsx';
+import { WicketAlerts } from './WicketAlerts.jsx';
+import { Community, Account, useSession } from './Community.jsx';
 import { InstallApp, useOfflineCard } from './Pwa.jsx';
 import './styles.css';
 
@@ -194,6 +195,7 @@ function Scorecard({ score, balls, history, retryHistory }) {
 }
 
 function App() {
+  const session = useSession();
   const liveMatch = useMatch();
   const { score, seq, balls, status, history, retryHistory, retryConnection,
     savedAt, offline, ready, failed } = useOfflineCard(liveMatch);
@@ -246,6 +248,7 @@ function App() {
       </div>
       {(!offline || score) && <>
       <Hero score={score} balls={balls} status={status}/>
+      {!offline && <WicketAlerts token={session?.token}/>}
       <div className={offline?'kb-content-grid saved-view':'kb-content-grid'} data-section={offline?'match':destination.id}>
         <section id="coverage" className="kb-feed-zone" tabIndex={-1} aria-label="Match coverage">
           <div className="kb-view-tabs">

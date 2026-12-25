@@ -23,7 +23,7 @@ function saveSession(value) {
   } catch { /* In-memory session remains available. */ }
   window.dispatchEvent(new Event('kb:session'));
 }
-function useSession() {
+export function useSession() {
   const [value, setValue] = useState(session);
   useEffect(() => {
     const update = () => setValue(session);

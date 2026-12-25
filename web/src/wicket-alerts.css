@@ -1,0 +1,148 @@
+.kb-wicket-alerts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-top: 16px;
+  padding: 12px 20px;
+  border: 1px solid #373057;
+  border-radius: 16px;
+  background: linear-gradient(110deg, #211a43, #17142f 72%);
+  color: #fff;
+  font-family: Jakarta, "Segoe UI", sans-serif;
+  box-shadow: 0 5px 20px #16104209;
+}
+.kb-wicket-alerts .kb-wicket-alerts__icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #352860;
+  color: var(--lime, #cefa58);
+}
+.kb-wicket-alerts .kb-wicket-alerts__copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.kb-wicket-alerts h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -.2px;
+  line-height: 1.3;
+}
+.kb-wicket-alerts p {
+  margin: 0;
+  color: #d2cde8;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.kb-wicket-alerts .kb-wicket-alerts__error {
+  color: #ffb4c3;
+}
+.kb-wicket-alerts .kb-wicket-alerts__actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.kb-wicket-alerts .kb-wicket-alerts__switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 82px;
+  color: #d2cde8;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.kb-wicket-alerts .kb-wicket-alerts__track {
+  display: flex;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border: 1px solid #6c628d;
+  border-radius: 20px;
+  background: #393153;
+  transition: background .18s, border-color .18s;
+}
+.kb-wicket-alerts .kb-wicket-alerts__track > span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform .18s;
+}
+.kb-wicket-alerts .kb-wicket-alerts__switch[aria-checked="true"] {
+  color: var(--lime, #cefa58);
+}
+.kb-wicket-alerts .kb-wicket-alerts__switch[aria-checked="true"] .kb-wicket-alerts__track {
+  border-color: var(--lime, #cefa58);
+  background: var(--lime, #cefa58);
+}
+.kb-wicket-alerts .kb-wicket-alerts__switch[aria-checked="true"] .kb-wicket-alerts__track > span {
+  transform: translateX(18px);
+  background: #211a43;
+}
+.kb-wicket-alerts .kb-wicket-alerts__switch:disabled,
+.kb-wicket-alerts .kb-wicket-alerts__remove:disabled {
+  opacity: .58;
+}
+.kb-wicket-alerts .kb-wicket-alerts__remove {
+  min-height: 44px;
+  color: #d2cde8;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kb-wicket-alerts button:focus-visible {
+  outline: 2px solid var(--lime, #cefa58);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+@media (max-width: 560px) {
+  .kb-wicket-alerts {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+  }
+  .kb-wicket-alerts .kb-wicket-alerts__icon {
+    align-self: start;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .kb-wicket-alerts .kb-wicket-alerts__actions {
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .kb-wicket-alerts .kb-wicket-alerts__switch {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .kb-wicket-alerts .kb-wicket-alerts__switch > span:last-child {
+    display: none;
+  }
+  .kb-wicket-alerts .kb-wicket-alerts__remove {
+    max-width: 74px;
+    text-align: center;
+    line-height: 1.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kb-wicket-alerts .kb-wicket-alerts__track,
+  .kb-wicket-alerts .kb-wicket-alerts__track > span {
+    transition: none;
+  }
+}

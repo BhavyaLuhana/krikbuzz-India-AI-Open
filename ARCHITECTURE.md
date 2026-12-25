@@ -126,3 +126,11 @@ The plain time endpoint is unchanged. GET /api/time?diagnostics=1 adds a bounded
 The build fingerprints the public shell and worker source together. The service worker installs the shell as a single cache population, keeps the previous worker active while its clients remain open, and removes only older Krikbuzz shell caches on activation. Home navigation tries the network for three seconds before using the cached page. Generated assets are served from the versioned cache. API calls and WebSockets bypass it.
 
 After a live update with complete history, the browser validates the current game's ordered deliveries against cumulative runs, legal balls and wickets. It replaces one localStorage record containing the public score, sequence, deliveries and save time. A stored card is display-only. It cannot advance a WebSocket cursor or supply evidence to Ask. In-memory recovery still uses the last applied sequence. After a full restart the server snapshot establishes the cursor. Invalid or unavailable storage leaves online playback working.
+
+## Wicket push
+
+The browser requests permission only on a fan's action. GET /api/push/config exposes the public VAPID key. POST /api/push/subscribe requires a fan or admin JWT. The browser sends its PushSubscription JSON to subscribe, status and unsubscribe under /api/push. Device status and removal require the matching endpoint and both browser keys, so sign-out does not trap a device. The server accepts only known HTTPS push-service hosts. Subscriptions expire after 15 minutes and expired rows are purged on subscription or wicket processing.
+
+The ordered publisher enqueues committed wickets after socket fan-out. Client replay bypasses the queue. A background task claims subscriptions with a lower delivery sequence using an atomic UPDATE. Each device starts at the current match head. Four concurrent sends use Web Push encryption, VAPID and a short TTL. Permanent 404/410 responses remove the affected subscription. Renewal changes the row ID to protect it from cleanup for a previous send.
+
+This is best-effort delivery. To avoid delaying live scores, the in-memory queue holds at most 12 wickets and discards stale events after 30 seconds. A restart or provider failure may lose a notification. The app does not retry claimed notifications. Match history remains authoritative.

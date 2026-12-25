@@ -215,3 +215,11 @@ Run `npm run build` and serve the production build with `npm start` on localhost
 3. Reconnect. The open page resumes via its existing sequence cursor. A fresh launch fetches a new snapshot and current match history before resuming live play.
 
 Only one public game is retained. Clearing site storage, eviction, or blocking storage can remove the saved scorecard. No predictions, chat or Ask requests are queued offline.
+
+## Wicket push alerts
+
+Use a single VAPID pair for the life of the deployment. Run `npm run push:keys` locally once. It appends missing credentials to the ignored .env file and leaves an existing pair alone. Configure VAPID_SUBJECT (public HTTPS contact URL or mailto address), VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY on the server. Never expose the private key in Vite variables or commit .env. Missing or mismatched settings disable push without interrupting the match.
+
+Build, run migrations including db/007.sql, and start the app. On HTTPS or localhost, use a regular browser profile. After upgrading from the offline-only app, close all tabs and installed windows, then reopen. On iPhone or iPad open the installed Home Screen app. Sign in, turn on Wicket alerts and allow notifications. Move the tab into the background and wait for a wicket. Compare the batter, score and overs with the delivery feed. Tap the alert to return to the match. Switch off to remove this device, including after signing out.
+
+An opt-in lasts 15 minutes on this device. The match loops, so another window requires a new opt-in. Up to five active devices per fan are supported. Delivery depends on the server running the simulator, browser push support, connectivity, and OS settings. A sleeping server produces no new wickets.

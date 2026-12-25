@@ -8,7 +8,7 @@ const files = ['index.html', 'manifest.webmanifest'];
 const manifest = JSON.parse(await readFile(new URL('manifest.webmanifest', root)));
 for (const icon of manifest.icons) files.push(icon.src.replace(/^\//, ''));
 for (const name of (await readdir(new URL('assets/', root))).sort()) {
-  if (/\.(js|css|svg|woff2|png)$/.test(name)) files.push('assets/' + name);
+  if (/\.(js|css|svg|woff2|png|webp)$/.test(name)) files.push('assets/' + name);
 }
 const assets = [...new Set(files)];
 const hash = createHash('sha256').update(template);

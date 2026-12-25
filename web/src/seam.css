@@ -1,0 +1,286 @@
+/* The Red Seam */
+.kb-header-inner,.kb-brand,.kb-nav,.kb-nav button,.kb-footer,.kb-view-tabs,.kb-view-tabs button,
+.kb-over-label,.kb-scorecard-team,.kb-panel-heading,.kb-extras-row,.header-tools,
+.match-info,.signal,.opposition,.score-line,.match-note,.score-strip,.stats,.recent,.over-balls,
+.explorer-head,.explorer-actions {display:flex;align-items:center}
+.header-tools { gap:16px }
+.alerts-menu>button,.open-explorer,.explorer button {
+  width:42px;height:42px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center
+}
+.alerts-menu>button:hover,.alerts-menu:has(:popover-open)>button {background:#eae6dc}
+#alerts {inset:68px max(12px,(100% - var(--page))/2) auto auto;width:min(440px,94%);border:none;
+  padding:0;background:none;margin:0;border-radius:16px;box-shadow:0 14px 40px #15181330}
+.kb-connection-note,.offline-note {margin:12px 0 0}
+
+.kb-hero {container-type:inline-size}
+.arena {position:relative;isolation:isolate;padding:clamp(32px,3.45cqw,48px) 0}
+.match-info,.spin-hint,.stats,.recent>span,.explorer-head,.explorer-main small {
+  font-size:12px;font-weight:800;line-height:1.4;letter-spacing:.09em;text-transform:uppercase
+}
+.match-info {gap:16px;color:#55564f}
+.match-info span+span+span:before {content:'/';margin-right:16px;color:#a09d96;font-weight:500}
+.signal {gap:7px;background:#eeddd8;color:var(--red);padding:6px 12px;border-radius:30px}
+.signal i {width:7px;height:7px;background:currentColor;border-radius:50%}
+.signal:not(.live) {background:#e4e1d8;color:#56534a}
+.arena h1,.match-score,.explorer h2,.impact b,.overs b {
+  font-family:var(--display);font-weight:400;line-height:1.07;text-transform:uppercase
+}
+.arena h1 {font-size:9.1cqw;letter-spacing:-.024em;margin:1.65cqw 0 .8cqw -.025em;pointer-events:none}
+.opposition {font-size:clamp(16px,1.76cqw,23px);font-weight:750;gap:.45em;letter-spacing:-.035em}
+.opposition span {color:var(--muted);font-weight:600}
+.opposition small {font-size:.83em;margin-left:.25em;font-weight:600;color:var(--muted)}
+.score-line {gap:2.2cqw;align-items:end;margin:1.9cqw 0 1.4cqw}
+.match-score {display:flex;letter-spacing:-.025em;font-size:10.4cqw;line-height:1.02;perspective:600px}
+.match-score em {font-style:normal;color:var(--red);font-size:.92em;margin:0 .06em}
+.overs {border-left:1px solid #c7c4b9;padding:.1em 0 .15em 1.8cqw;margin-bottom:.45cqw;
+  color:var(--muted);font-size:clamp(12px,1.24cqw,17px);font-weight:600}
+.overs b {display:block;color:var(--ink);font-size:3.25cqw;margin-bottom:.15em}
+.match-note {gap:9px;font-size:clamp(15px,1.4cqw,19px);font-weight:700;letter-spacing:-.015em}
+.match-note svg {color:var(--red);flex-shrink:0}
+
+/* The poster and shader share one silhouette and one hit target. */
+.seam-stage {position:absolute;width:49%;height:100%;top:0;right:0;display:grid;place-items:center;pointer-events:none;z-index:0}
+.flight {position:absolute;width:100%;color:#c5a49b;opacity:.82}
+.spin-ball {position:relative;display:block;width:64%;aspect-ratio:1;border-radius:50%;touch-action:pan-y;
+  user-select:none;pointer-events:auto;cursor:grab;transform:translateY(-3%);-webkit-tap-highlight-color:transparent}
+.spin-ball:active {cursor:grabbing}
+.spin-ball img,.spin-ball canvas {position:absolute;inset:0;width:100%;height:100%;border-radius:50%;pointer-events:none}
+.spin-ball canvas {opacity:0}
+.spin-ball img {transform:rotate(var(--angle,0rad))}
+.spin-ball.enhanced canvas {opacity:1}
+.spin-ball.enhanced img {visibility:hidden}
+.spin-hint {position:absolute;bottom:6%;right:1%;display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted)}
+.ball-shadow {position:absolute;width:61%;height:10%;bottom:5%;border-radius:50%;
+  background:radial-gradient(ellipse,#2d190d4a 0%,#39221421 36%,transparent 70%);filter:blur(6px)}
+.impact {position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
+.impact i {position:absolute}
+.impact b {display:block;font-size:9cqw;color:#fff6db;transform:skew(-9deg);text-shadow:1px 4px #821021}
+[data-hit=six] .impact b:after {content:"SIX!"}
+[data-hit=four] .impact b:after {content:"FOUR"}
+[data-hit=wicket] .impact b:after {content:"OUT!"}
+
+.score-strip {
+  border-radius:14px;background:var(--green);color:var(--paper);padding:20px 2.6cqw;
+  gap:20px;justify-content:space-between
+}
+.stats {gap:2.25cqw;flex-shrink:0}
+.stats,.recent>span {font-size:11px;letter-spacing:.085em;color:#cbd9cf}
+.stats>span {display:grid;gap:2px}
+.stats>span+span {border-left:1px solid #ffffff38;padding-left:2.25cqw}
+.stats b {font-size:23px;font-weight:750;letter-spacing:-.03em;color:var(--paper)}
+.recent {gap:1.5cqw;justify-content:end;min-width:0}
+.recent>span,.open-explorer {flex:none}
+.over-balls {gap:clamp(6px,.78cqw,12px);flex-wrap:wrap}
+.ball,.unused {
+  --diameter:clamp(33px,3.3cqw,44px);display:inline-grid;place-items:center;border-radius:50%;
+  color:var(--ink);background:#eeece3;font-weight:800;font-size:16px;
+  min-width:var(--diameter);height:var(--diameter);padding:0 5px
+}
+.unused {background:transparent;border:1px dashed #bbd0be96}
+.ball.wicket {background:var(--red);color:white}
+.ball.extra {background:#f7d697;color:#473822}
+.ball.boundary {background:var(--green);color:white}
+.over-balls .boundary {background:#c9e990;color:#142e1b}
+.over-balls .wicket {background:#ffada3;color:#550918}
+.open-explorer {border-color:#ffffff4d;color:var(--paper)}
+.open-explorer:disabled {opacity:.5}
+.recent button:focus-visible {outline-color:#f4dea4}
+.ball:hover,.open-explorer:hover:enabled {box-shadow:0 0 0 2px var(--red)}
+.recent .ball:hover,.open-explorer:hover:enabled {box-shadow:0 0 0 2px var(--green),0 0 0 4px var(--paper)}
+.kb-feed-chip {--diameter:43px}
+.kb-footer {border-top:1px solid var(--line);margin-top:30px}
+.explorer {
+  color:var(--ink);background:var(--paper);padding:0;border:none;border-radius:18px;
+  width:min(480px,92vw);box-shadow:0 25px 100px #14191333
+}
+.explorer::backdrop {background:#12161082}
+.explorer-head,.explorer-actions {justify-content:space-between}
+.explorer-head {padding:14px 6%;border-bottom:1px solid var(--line)}
+.explorer button {font-size:24px}
+.explorer button:enabled:hover {background:var(--ink);color:var(--paper)}
+.explorer button:disabled {opacity:.35}
+.explorer-main {padding:6%;min-height:230px}
+.explorer h2 {color:var(--red);font-size:clamp(34px,10vw,56px);margin:14px 0}
+.explorer-main p {font-size:15px;margin:8px 0}
+.explorer-main b,.explorer-actions {font-size:13px;font-weight:700}
+.explorer-line {color:var(--muted)}
+.explorer-track {padding:12px 6% 6%}
+.explorer-track>div:first-child {display:flex;align-items:end;gap:3px;padding:0 4px}
+.explorer-track i {background:#cbc9bf;flex:1;border-radius:2px}
+.explorer-track .boundary {background:var(--green)}
+.explorer-track .wicket {background:var(--red)}
+.explorer-track .chosen {outline:2px solid var(--ink);outline-offset:1px;background:#e2b967}
+.explorer input {width:100%;margin:0;accent-color:var(--red);height:44px;cursor:ew-resize}
+
+@media(max-width:1120px) {
+  .score-strip {padding-block:16px}
+  .stats,.recent>span {font-size:10px}
+  .stats b {font-size:19px}
+  .spin-hint {font-size:9px;bottom:4%}
+  .match-info {font-size:11px;gap:10px}
+  .match-info span+span+span:before {margin-right:10px}
+  .kb-header-inner {gap:10px}
+}
+@media(max-width:960px) {
+  .header-tools {gap:10px}
+  #alerts {top:60px}
+  .over-balls {gap:6px}
+  .stats {gap:1.6cqw}
+  .stats>span+span {padding-left:1.6cqw}
+  .open-explorer {width:34px;height:34px}
+  .arena h1 {margin-top:18px}
+  .recent .ball,.unused {--diameter:30px;font-size:13px}
+  .spin-hint {bottom:6%;right:0}
+}
+@media(max-width:800px) {
+  .score-strip {display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+  .stats,.recent {width:100%;justify-content:space-between;gap:12px}
+  .stats>span {flex:1;text-align:center;white-space:nowrap}
+  .recent {padding-top:14px;border-top:1px solid #ffffff36}
+  .recent>span {margin-left:4px}
+  .over-balls {justify-content:center;gap:9px}
+  .recent .ball,.unused {--diameter:36px}
+  .spin-hint {bottom:8%}
+  .arena {padding-block:26px}
+}
+@media(max-width:700px) {
+  .kb-brand {font-size:23px}
+  .header-tools {gap:8px}
+  .kb-header-inner {gap:6px}
+  .alerts-menu>button {width:38px;height:38px}
+  .arena {padding:23px 5px 22px}
+  .arena h1 {font-size:13.6cqw;margin:18px 0 7px}
+  .opposition {font-size:15px;max-width:60%;flex-wrap:wrap;gap:3px 6px}
+  .score-line {margin:7cqw 0 2cqw;gap:3cqw}
+  .match-score {font-size:16.2cqw}
+  .match-score.wide {font-size:13cqw}
+  .score-line {min-height:17cqw}
+  .overs {padding-left:2.5cqw;font-size:11px}
+  .overs b {font-size:6cqw}
+  .match-note {font-size:13px;gap:6px;max-width:59%;min-height:2.7em}
+  .match-note svg {width:15px}
+  .seam-stage {height:50cqw;top:auto;bottom:0;width:48%;right:-1%}
+  .spin-ball {width:75%;transform:translateY(-4%)}
+  .flight {width:100%}
+  .ball-shadow {bottom:9%}
+  .spin-hint {bottom:3%;right:50%;transform:translateX(50%);white-space:nowrap;font-size:8px}
+  .spin-hint svg {width:20px}
+  .kb-feed-chip {--diameter:34px;font-size:15px}
+  .match-info {font-size:10px;letter-spacing:.055em;gap:8px;flex-wrap:wrap}
+  .match-info span+span+span:before {margin-right:8px}
+  .signal {padding:5px 9px}
+  .stats {gap:6px}
+  .stats>span+span {padding-left:6px}
+  .score-strip {padding:14px;gap:12px}
+  .recent {padding-top:12px;gap:6px}
+  .recent>span {margin:0;font-size:9px}
+  .over-balls {gap:5px}
+  .recent .ball,.unused {--diameter:clamp(26px,8cqw,35px);font-size:13px}
+  .open-explorer {width:30px;height:30px}
+}
+@media(min-width:450px) and (max-width:700px) {
+  .arena {padding-bottom:5cqw}
+  .seam-stage {height:45cqw}
+  .spin-ball {width:67%}
+  .spin-hint {bottom:2%}
+}
+/* Make room for an extra delivery without dropping a lone placeholder. */
+@media(max-width:450px) {
+  .recent:has(.over-balls>:nth-child(7))>span {width:34px;line-height:1.2}
+  .over-balls:has(>:nth-child(7)) {gap:3px}
+  .over-balls:has(>:nth-child(7))>* {
+    --diameter:clamp(24px,7.5cqw,30px);
+    font-size:12px;padding-inline:3px
+  }
+}
+@media(max-width:380px) {
+  .match-info {font-size:9px;gap:6px}
+  .match-info span+span+span:before {margin-right:6px}
+  .kb-brand {font-size:21px}
+  .score-strip {padding:12px 9px}
+  .recent>span {width:35px;line-height:1.2}
+  .stats {font-size:9px}
+  .stats b {font-size:16px}
+  .over-balls {gap:4px}
+  .match-note {font-size:12px}
+  .arena h1 {font-size:13.3cqw}
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .match-score span,.explorer h2 {animation:flip-score .33s cubic-bezier(.16,.85,.28,1);transform-origin:50% 70%}
+  @keyframes flip-score {from{transform:rotateX(-60deg);opacity:.45}}
+  .arena h1 {animation:lift .48s ease-out}
+  .over-balls .ball,.kb-recap details[open] .kb-recap-body,.explorer[open] {animation:lift .24s ease-out}
+  @keyframes lift {from{transform:translateY(8px);opacity:.5}}
+  .seam-stage {animation:arrive .85s cubic-bezier(.16,.75,.23,1)}
+  @keyframes arrive {from{opacity:0;transform:translate(4%,-3%) rotate(-20deg)}}
+  .spin-ball {transition:scale .3s}
+  .spin-ball:hover {scale:1.035}
+  .spin-ball:active {scale:.98}
+  .seam-stage[data-hit] .impact {animation:hit-label 1.4s both}
+  [data-hit=six] .spin-ball {animation:hit-six 1.25s}
+  [data-hit=four] .spin-ball {animation:hit-four 1.05s}
+  [data-hit=wicket] .impact i {bottom:23%;width:2%;height:48%;
+    border-radius:4px;background:linear-gradient(90deg,#b57637,#ffe5b1 55%,#a8652f);
+    box-shadow:1px 2px 4px #2d100884;transform-origin:center bottom;animation:hit-stump 1.4s both}
+  .impact i:first-child {left:43%;--lean:-30deg}
+  .impact i:nth-child(2) {left:49%;--lean:8deg}
+  .impact i:nth-child(3) {left:55%;--lean:38deg}
+  @keyframes hit-stump {0%,18%{transform:rotate(0)}72%,100%{transform:rotate(var(--lean))}}
+  @keyframes hit-label {
+    0%,100%{opacity:0;transform:scale(.72)}
+    21%,69%{opacity:1;transform:scale(1)}
+    92%{opacity:0;transform:scale(1.1)}
+  }
+  @keyframes hit-six {0%,100%{scale:1}30%{scale:1.16}75%{scale:.98}}
+  @keyframes hit-four {0%,100%{translate:0}25%{translate:-8%}60%{translate:5%}}
+}
+
+.kb-brand {position:relative;flex-shrink:0}
+.brand-type {display:inline-block;min-width:3.55em}
+.brand-type,.compact-score {transition:opacity .22s,transform .25s}
+.compact-score {font:700 16px/1.2 Jakarta,sans-serif;position:absolute;left:56px;white-space:nowrap;
+  transform:translateY(8px) skew(8deg);opacity:0;letter-spacing:-.04em;text-align:left}
+.compact-score small {display:block;font-size:10px;color:var(--muted);letter-spacing:.015em;margin-top:2px}
+.kb-brand[data-compact=true] .compact-score {opacity:1;transform:translateY(0) skew(8deg)}
+.kb-brand[data-compact=true] .brand-type {opacity:0;transform:translateY(-8px)}
+.kb-brand[data-compact=true] svg {transform:rotate(-30deg)}
+.kb-brand svg {transition:transform .38s cubic-bezier(.2,1,.5,1)}
+@media(max-width:700px) {
+  .compact-score {font-size:14px;left:39px}
+  .compact-score small {font-size:9px}
+}
+@media(max-width:380px) {
+  .compact-score {font-size:13px;left:40px}
+  .kb-header-inner {padding-inline:0}
+  .kb-account .kb-account-user {gap:4px}
+  .kb-account .kb-account-avatar {display:none}
+}
+@media(max-width:1150px) and (min-width:801px) {
+  .kb-community .kb-predict-top {padding:13px;gap:6px}
+  .kb-community .kb-predict-top .kb-mini-icon {flex:0 0 32px;height:32px}
+  .kb-community .kb-points-tag {padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .kb-brand svg,.brand-type,.compact-score {transition:none}
+}
+@media(prefers-reduced-motion:no-preference) {
+  [data-hit=wicket] .impact i:not(:nth-child(3)):before {
+    content:"";position:absolute;bottom:100%;left:50%;width:305%;height:3%;
+    background:linear-gradient(#ad732b,#ffe1a4,#c78c3d);border-radius:40%;
+    transform-origin:center;animation:hit-bail 1.4s both
+  }
+  .impact i:first-child:before {--dx:-200%;--twist:-220deg}
+  .impact i:nth-child(2):before {--dx:240%;--twist:280deg}
+  @keyframes hit-bail {
+    0%,16%{transform:none}
+    50%{transform:translate(calc(var(--dx) * .5),-600%) rotate(calc(var(--twist) * .5))}
+    100%{transform:translate(var(--dx),1200%) rotate(var(--twist))}
+  }
+  .run-chart li div {transition:height .32s ease}
+  @supports (animation-timeline:view()) {
+    .kb-community .kb-card,.kb-feed-zone {animation:unfold linear both;animation-timeline:view();animation-range:entry 0 entry 105px}
+    @keyframes unfold {from{translate:0 12px}to{translate:0 0}}
+  }
+}
+.alerts-menu:has([aria-checked="true"])>button {color:var(--red);background:#eeddd8}

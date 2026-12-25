@@ -48,7 +48,8 @@ test('service worker precaches generated assets and manifest, excluding API rout
     ['JavaScript', /\.js$/i],
     ['CSS', /\.css$/i],
     ['font', /\.(?:woff2?|ttf|otf|eot)$/i],
-    ['SVG', /\.svg$/i]
+    ['SVG', /\.svg$/i],
+    ['WebP', /\.webp$/i]
   ];
 
   for (const [kind, extension] of kinds) {

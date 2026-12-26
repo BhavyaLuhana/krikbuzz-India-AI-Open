@@ -1,3 +1,5 @@
+import { clusterConfig, connectRelay } from './relay.js';
+import type { Ball } from './engine.js';
 import { startSummaries } from './summaryWorker.js';
 import { pushConfig, wicketSender } from './push.js';
 import { MatchReads } from './reads.js';
@@ -37,19 +39,37 @@ const realtime = makePool('live',2);
 const background = makePool('commentary',1);
 const initialHead = await head(realtime);
 const reads = new MatchReads(pool);
-const server = createServer(createApp(pool, jwtSecret, ball => hub.committed(ball), frame => hub.emit(frame), reads, realtime));
-const worker = startCommentary(background, frame => { reads.invalidateCommentary(); hub.emit(frame); }, () => hub.hasAudience());
-const summaries = startSummaries(background, frame => hub.emit(frame), () => hub.hasAudience());
+const cluster = clusterConfig(process.env);
+const primary = cluster?.role !== 'replica';
+let relay: ReturnType<typeof connectRelay> | undefined;
+
+function committed(ball:Ball) {
+  hub.committed(ball);
+  relay?.send({type:'commit',seq:ball.seq});
+}
+function publish(frame:object) {
+  hub.emit(frame);
+  relay?.send(frame);
+}
+function audience():boolean { return hub.hasAudience() || !!relay?.hasAudience(); }
+
+const server = createServer(createApp(pool, jwtSecret, committed, publish, reads, realtime, !!cluster));
+const worker = primary ? startCommentary(background, frame => {
+  reads.invalidateCommentary();
+  publish(frame);
+}, audience) : null;
+const summaries = primary ? startSummaries(background, publish, audience) : null;
 const vapid = pushConfig();
 if (!vapid) console.warn('Wicket alerts disabled. Check VAPID settings.');
-const alerts = wicketSender(pool, vapid);
+const alerts = primary ? wicketSender(pool, vapid) : null;
 const hub = attachHub(server, pool, initialHead, ball => {
-  summaries.onBall(ball);
-  alerts.enqueue(ball);
-  worker.wake();
-}, reads, realtime);
-worker.wake();
-summaries.wake();
+  summaries?.onBall(ball);
+  alerts?.enqueue(ball);
+  worker?.wake();
+}, reads, realtime, cluster ? () => relay?.presence() : undefined);
+if (cluster) relay = connectRelay(cluster,hub,()=>reads.invalidateCommentary());
+worker?.wake();
+summaries?.wake();
 let timer: NodeJS.Timeout;
 let shuttingDown = false;
 
@@ -58,7 +78,7 @@ async function tick() {
   try {
     const ball = await advance(realtime);
     if (ball) {
-      hub.committed(ball);
+      committed(ball);
       wait = 2490;
     }
   } catch (error) {
@@ -69,7 +89,7 @@ async function tick() {
 }
 
 server.listen(port, '0.0.0.0', () => {
-  void tick();
+  if (primary) void tick();
   console.log(`Krikbuzz listening on port ${port}`);
 });
 
@@ -77,9 +97,10 @@ async function shutdown(): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   clearTimeout(timer);
-  alerts.stop();
-  worker.stop();
-  summaries.stop();
+  relay?.stop();
+  alerts?.stop();
+  worker?.stop();
+  summaries?.stop();
   hub.stop();
 
   try {

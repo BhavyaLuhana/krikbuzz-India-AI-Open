@@ -89,7 +89,7 @@ class Fan {
   }
 }
 
-export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: (ball: Ball) => void, reads?: MatchReads, publisher: Pool = pool) {
+export function attachHub(server: Server, pool: Pool, initialHead: number, afterBall?: (ball: Ball) => void, reads?: MatchReads, publisher: Pool = pool, firstViewer?: () => void) {
   const wss = new WebSocketServer({server, path: '/ws', maxPayload: 4096, perMessageDeflate: false});
   const fans = new Set<Fan>();
   let nextId = 0;
@@ -117,6 +117,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
     const client = new Fan(socket, since);
     fan = client;
     fans.add(client);
+    if (fans.size===1) firstViewer?.();
     socket.on('pong', () => { client.missed = 0; });
     void client.replay(pool).catch(error => {
       console.error('Replay failed', error.message);
@@ -175,6 +176,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
         const batch = await readPage(publisher, published, 2147483647);
         for (const ball of batch) {
           // A direct commit may have overtaken this in-flight SELECT.
+          if (stopped) return;
           if (ball.seq <= published) continue;
           if (ball.seq !== published + 1) throw new Error('Missing committed delivery');
           publishOrdered(ball);
@@ -188,7 +190,7 @@ export function attachHub(server: Server, pool: Pool, initialHead: number, after
     }
   }
   const wake = () => { void drain(); };
-  const poll = setInterval(() => { if (fans.size) wake(); }, 250);
+  const poll = setInterval(() => { if (fans.size || firstViewer) wake(); }, 250);
   const heartbeat = setInterval(() => {
     for (const fan of fans) {
       if (fan.socket.readyState !== WebSocket.OPEN) continue;

@@ -8,6 +8,14 @@ Krikbuzz runs a simulated five-over cricket match between Mumbai Waves and Delhi
 
 React and Vite · Node.js and TypeScript · Express and WebSockets · PostgreSQL · Gemini · Optional Redis
 
+## My contribution
+
+I designed the Krikbuzz architecture and used it to implement the low-latency delivery path, also implemented the system design to reduce the latencies from 5000ms to 354.5ms on render's free tier subscription. The server commits each ball to PostgreSQL, broadcasts it over WebSockets and then starts background work such as AI commentary. Fans can see the score without waiting for Gemini.
+
+I chose the product direction, configured the Render deployment and tested the live app. I ran the 50-client load and reconnect checks, compared slow deliveries with server logs, and verified offline scores and wicket notifications in my browser. When the first stadium mockup made the score hard to read, I chose the quieter ivory layout with a draggable cricket ball.
+
+Codex generated substantial portions of the code, tests and documentation. My [decision and verification notes](AI_USAGE.md#my-decisions-and-verification) explain what I changed after testing and where the AI tools contributed.
+
 ## Try it in two minutes
 
 1. Open the match without signing in. A sleeping free service can take a moment to wake. Watch the score advance roughly every 2.5 seconds. A wide changes the score without advancing the legal ball count.

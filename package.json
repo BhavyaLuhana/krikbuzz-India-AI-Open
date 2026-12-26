@@ -15,6 +15,7 @@
     "seed": "node dist/seed.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "test:resilience": "node scripts/load.mjs --resilience",
+    "test:cluster": "npm run build && node scripts/cluster.mjs",
     "test:load": "node scripts/load.mjs"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "compression": "^1.8.2",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "ioredis": "^5.11.1",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

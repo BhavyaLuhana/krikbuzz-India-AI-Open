@@ -43,6 +43,12 @@ node scripts/smoke.mjs
 npm.cmd start
 ```
 
+### Optional multi-node scaling
+
+The default setup remains a single node. Run `docker compose --profile scaling up -d --wait postgres redis` and `npm run test:cluster`. The test uses local PostgreSQL and Redis (default `redis://127.0.0.1:6380`), creates one isolated schema and channel for two temporary Node processes and cleans up afterwards. It splits 50 clients across the two hubs, interrupts Redis connectivity for the replica and checks replay across nodes. No .env changes needed.
+
+For manual two-node mode, first run `npm run build` and `npm run migrate`. Use different ports and the same database, JWT secret, `REDIS_URL` and `REDIS_CHANNEL` on both nodes (`krikbuzz:demo:v1` by default). Set `HUB_ROLE=primary` on the one node that runs simulation and workers; set `HUB_ROLE=replica` on the node that serves the API and hub. Run exactly one primary. There is no automatic failover. Render Free cannot scale a single service, so leave REDIS_URL unset there to keep standalone mode.
+
 Setup creates .env from .env.example with unique random credentials and preserves existing files. Tests compile the project and run against disposable PGlite. For a separate PostgreSQL server, set DATABASE_URL and skip Docker. Run npm run build before migrations if skipping tests. Use npm run dev for watch mode.
 
 Open [the match centre](http://localhost:3000). The simulator resumes from the last committed delivery. In another terminal run `Invoke-RestMethod http://localhost:3000/api/health`. Expect status ok. Health checks process liveness even when PostgreSQL is down. Test login separately.

@@ -85,7 +85,7 @@ Chat uses a per-user sliding window of five submissions per ten seconds in the i
 
 ## Scale and failure handling
 
-The first deployment uses one instance to keep ordering and rate limits simple. At 100,000 fans, socket memory, egress and event-loop fan-out become bottlenecks. Add Redis pub/sub across sharded hubs, shared rate limits, bounded queues and a durable outbox for cross-instance delivery. Keep PostgreSQL sequence allocation authoritative and recover missed events from it. Elect a single simulator owner using a database lease. At 500 bytes per ball, 100,000 fans need about 50 MB per delivery before protocol overhead. Serialize once per hub. Prediction bursts will contend on the match row. Move admission to a per-over gate with shared locks for picks and an exclusive lock for closure, then batch settlement outside the delivery transaction. Generate commentary once per ball and cap Ask usage per user. Batch reads, pool connections and isolate AI workers with concurrency limits. Redis delivery alone cannot guarantee replay.
+The first deployment uses one instance to keep ordering and rate limits simple. At 100,000 fans, socket memory, egress and event-loop fan-out become bottlenecks. Beyond the two-hub Redis mode, consider sharding, shared AI budgets and a durable outbox for secondary events. Keep PostgreSQL sequence allocation authoritative and recover missed events from it. Elect a single simulator owner using a database lease. At 500 bytes per ball, 100,000 fans need about 50 MB per delivery before protocol overhead. Serialize once per hub. Prediction bursts will contend on the match row. Move admission to a per-over gate with shared locks for picks and an exclusive lock for closure, then batch settlement outside the delivery transaction. Generate commentary once per ball and cap Ask usage per user. Batch reads, pool connections and isolate AI workers with concurrency limits. Redis delivery alone cannot guarantee replay.
 
 ## Delivery plan
 
@@ -110,7 +110,15 @@ Individual totals use bat runs only. The recent delivery list includes wides and
 
 ## Shared match reads
 
-One process holds the public scoreboard and leaderboard in memory for up to five seconds. Concurrent callers share the same pending database read. A committed delivery or persisted commentary invalidates the scoreboard. Over completion, an innings change or an innings ending invalidates rankings. An invalidated query that completes late retries against the current cache. Rejected queries are evicted. Personal predictions, permissions and replay always use the database. Additional server instances would need coordinated invalidation.
+One process holds the public scoreboard and leaderboard in memory for up to five seconds. Concurrent callers share the same pending database read. A committed delivery or persisted commentary invalidates the scoreboard. Over completion, an innings change or an innings ending invalidates rankings. An invalidated query that completes late retries against the current cache. Rejected queries are evicted. Personal predictions, permissions and replay always use the database. Each additional hub invalidates its own copies on ordered delivery and commentary events.
+
+### Optional Redis scaling
+
+Single-node mode remains the default. In multi-node mode, all nodes use the same PostgreSQL database, `REDIS_URL` and `REDIS_CHANNEL` (default `krikbuzz:demo:v1`). A primary (`HUB_ROLE=primary`) runs simulation and workers. A replica (`HUB_ROLE=replica`) serves the API and hub only. Only one primary is supported; there is no automatic failover.
+
+Redis Pub/Sub carries sequence hints after database commit. It is not the source of truth: nodes catch up in PostgreSQL sequence order, with a 250 ms poll fallback. Chat, commentary and summary events are shared through Redis. During an outage, remote viewers can miss these notifications until a REST refresh. Ball replay remains durable. Leaderboards remain locally derived. Chat rate limiting is shared in PostgreSQL; Gemini budgets remain per process.
+
+Run `docker compose --profile scaling up -d --wait postgres redis` and `npm run test:cluster`. The test uses local PostgreSQL and Redis (default `redis://127.0.0.1:6380`), creates one isolated schema and channel for two temporary Node processes and cleans up afterwards. It splits 50 clients across the two hubs, interrupts Redis connectivity for the replica and checks replay across nodes. No .env changes needed. Render Free cannot scale a single service; deployment changes are not required for the default setup.
 
 ## Delivery timing and isolation
 

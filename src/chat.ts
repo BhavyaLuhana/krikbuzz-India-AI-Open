@@ -30,6 +30,18 @@ export class ChatLimiter {
   }
 }
 
+export class SharedChatLimiter {
+  constructor(private readonly pool: Pool) {}
+
+  async allow(userId: string): Promise<boolean> {
+    const result = await this.pool.query<{ allowed: boolean }>(
+      'SELECT admit_chat_attempt($1) AS allowed',
+      [userId],
+    );
+    return result.rows[0].allowed;
+  }
+}
+
 type StoredMessage = {
   id: string;
   text: string;
@@ -42,9 +54,10 @@ function toMessage(row: NamedMessage) {
   return { id: row.id, name: safeDisplayName(row.name), text: row.text, createdAt: row.createdAt.toISOString() };
 }
 
-export function chat(pool: Pool, secret: string, publish: (frame: object) => void): Router {
+export function chat(pool: Pool, secret: string, publish: (frame: object) => void, shared = false): Router {
   const router = Router();
   const limiter = new ChatLimiter();
+  const sharedLimiter = shared ? new SharedChatLimiter(pool) : null;
 
   router.get('/chat', async (_req, res) => {
     const result = await pool.query<NamedMessage>(
@@ -60,7 +73,10 @@ export function chat(pool: Pool, secret: string, publish: (frame: object) => voi
 
   router.post('/chat', requireAuth(pool, secret), async (req, res) => {
     const user = res.locals.user;
-    if (!limiter.allow(user.id, Date.now())) {
+    const allowed = sharedLimiter
+      ? await sharedLimiter.allow(user.id)
+      : limiter.allow(user.id, Date.now());
+    if (!allowed) {
       res.status(429).json({ error: 'Too many messages' });
       return;
     }

@@ -48,7 +48,7 @@ const handleError: ErrorRequestHandler = (error: unknown, _req, res, next) => {
   res.status(status).json({ error: message });
 };
 
-export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => void = () => {}, publish: (frame:object)=>void = () => {}, reads?: MatchReads, writer: Pool = pool): express.Express {
+export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => void = () => {}, publish: (frame:object)=>void = () => {}, reads?: MatchReads, writer: Pool = pool, shared = false): express.Express {
   const app = express();
   app.disable('x-powered-by');
 
@@ -70,7 +70,7 @@ export function createApp(pool: Pool, jwtSecret: string, wake: (ball: Ball) => v
   app.use('/api/push', pushRouter(pool, jwtSecret, pushConfig()));
   app.use('/api/auth', authRouter(pool, jwtSecret));
 
-  app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish), ask(pool));
+  app.use('/api/matches/demo', predictions(pool, jwtSecret, reads), chat(pool, jwtSecret, publish, shared), ask(pool));
 
   app.get('/api/matches/demo/summaries', compressPublic, async (_req, res) => {
     res.json({ summaries: await latestSummaries(pool) });
